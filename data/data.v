@@ -1,0 +1,198 @@
+module data
+
+import parser as _ { Token }
+
+pub struct Nil {}
+
+pub struct Bool {
+pub:
+	value bool
+}
+
+pub struct Number {
+pub:
+	value string // this makes sense for arbitrary length
+}
+
+pub struct String {
+pub:
+	value string // string interning
+}
+
+pub struct Table {
+pub mut:
+	index   map[string]int
+	entries []TableEntry
+}
+
+pub struct TableEntry {
+pub:
+	lhs string
+	rhs Value
+}
+
+pub struct Function {
+pub:
+	name  string
+	args  []string
+	body  []Token // slice of tokens representing the function body
+	scope ScopeIndex
+}
+
+pub type Value = Nil | Bool | Number | String | Table | Function
+
+pub fn (v Value) as_number() int {
+	match v {
+		Number, String {
+			return v.value.int()
+		}
+		else {
+			panic('Cannot convert ${v} to number')
+		}
+	}
+}
+
+pub fn (v Value) as_float() f32 {
+	match v {
+		Number, String {
+			return v.value.f32()
+		}
+		else {
+			panic('Cannot convert ${v} to float')
+		}
+	}
+}
+
+pub fn (v Value) as_double() f64 {
+	match v {
+		Number, String {
+			return v.value.f64()
+		}
+		else {
+			panic('Cannot convert ${v} to double')
+		}
+	}
+}
+
+pub fn (v Value) as_byte() u8 {
+	match v {
+		Number, String {
+			return v.value.u8()
+		}
+		else {
+			panic('Cannot convert ${v} to byte')
+		}
+	}
+}
+
+pub fn (v Value) as_bool() bool {
+	match v {
+		Bool {
+			return v.value
+		}
+		Nil {
+			return false
+		}
+		Number {
+			return Value(v).as_number() > 0
+		}
+		else {
+			panic('Cannot convert ${v} to bool')
+		}
+	}
+}
+
+pub fn (v Value) as_string() string {
+	match v {
+		String {
+			return v.value
+		}
+		Number {
+			return v.value
+		}
+		Bool {
+			return if v.value { 'true' } else { 'false' }
+		}
+		Nil {
+			return 'nil'
+		}
+		Function {
+			return 'function'
+		}
+		Table {
+			mut str := []u8{}
+			str << `{`
+			for entry in v.entries {
+				for c in entry.lhs {
+					str << c
+				}
+				str << `:`
+				for c in entry.rhs.as_string() {
+					str << c
+				}
+			}
+			str << `}`
+			return str.bytestr()
+		}
+	}
+}
+
+pub fn (v Value) typeof() Type {
+	match v {
+		String {
+			return .string
+		}
+		Number {
+			return .number
+		}
+		Bool {
+			return .bool
+		}
+		Nil {
+			return .nil
+		}
+		Function {
+			return .function
+		}
+		Table {
+			return .table
+		}
+	}
+}
+
+pub enum Type as u8 {
+	string
+	number
+	bool
+	nil
+	function
+	table
+}
+
+pub union Data {
+pub:
+	string   String
+	number   Number
+	bool     Bool
+	nil      Nil
+	function Function
+	table    Table
+}
+
+pub struct ValueBatch {
+pub mut:
+	values []Data
+	types  []Type
+}
+
+@[unsafe]
+pub fn (d Data) into_value(t Type) Value {
+	return match t {
+		.nil { d.nil }
+		.number { d.number }
+		.bool { d.bool }
+		.string { d.string }
+		.function { d.function }
+		.table { d.table }
+	}
+}
