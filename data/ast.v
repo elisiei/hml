@@ -83,23 +83,21 @@ pub fn (mut eb ExprBatch) add(type ExprType, expr ExprData) {
 	eb.types << type
 }
 
-@[inline]
+@[inline; unsafe]
 pub fn (mut eb ExprBatch) get(frame ExprIndex) Expr {
 	$if debug {
 		if frame >= eb.exprs.len {
 			panic('Invalid ExprIndex')
 		}
 	}
-	return unsafe {
-		match eb.types[frame] {
-			.value { Expr(eb.exprs[frame].value) }
-			.unary { Expr(eb.exprs[frame].unary) }
-			.binary { Expr(eb.exprs[frame].binary) }
-			.function { Expr(eb.exprs[frame].function) }
-			.parentheses { Expr(eb.exprs[frame].parentheses) }
-			.brackets { Expr(eb.exprs[frame].brackets) }
-			.curly_braces { Expr(eb.exprs[frame].curly_braces) }
-		}
+	return match eb.types[frame] {
+		.value { Expr(eb.exprs[frame].value) }
+		.unary { Expr(eb.exprs[frame].unary) }
+		.binary { Expr(eb.exprs[frame].binary) }
+		.function { Expr(eb.exprs[frame].function) }
+		.parentheses { Expr(eb.exprs[frame].parentheses) }
+		.brackets { Expr(eb.exprs[frame].brackets) }
+		.curly_braces { Expr(eb.exprs[frame].curly_braces) }
 	}
 }
 

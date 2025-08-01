@@ -137,6 +137,7 @@ pub fn (v Value) as_string() string {
 	}
 }
 
+@[inline]
 pub fn (v Value) typeof() Type {
 	match v {
 		String {
@@ -185,7 +186,7 @@ pub mut:
 	types  []Type
 }
 
-@[unsafe]
+@[inline; unsafe]
 pub fn (d Data) into_value(t Type) Value {
 	return match t {
 		.nil { d.nil }

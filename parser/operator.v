@@ -12,7 +12,7 @@ pub enum Arity {
 	unary_binary
 }
 
-pub enum Precedence as u8 {
+pub enum Precedence {
 	member_access  = 1
 	unary          = 2
 	function_call  = 3
