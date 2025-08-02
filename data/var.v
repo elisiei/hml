@@ -37,6 +37,7 @@ pub mut:
 
 pub type Var = Lazy | Eager
 
+@[inline]
 pub fn (mut vb VarBatch) add(var Var) int {
 	match var {
 		Eager {
@@ -56,6 +57,7 @@ pub fn (mut vb VarBatch) add(var Var) int {
 	}
 }
 
+@[inline]
 pub fn (mut vb VarBatch) get(index int) ?Var {
 	type := vb.types[index] or { return none }
 	match type {
