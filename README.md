@@ -1,6 +1,7 @@
 # Holy ML, WIP
 
 arregla el puto ssh elisiei subnormal
+cómo voy a adivinar que el puerto ssh es el puto 22222? Acaso soy adivino?
 
 # features
 
@@ -37,21 +38,23 @@ let add = fun b -> fun b -> a+b
 
 ## structs
 ```ml
-type 'a Some = { value : 'a }
-type None = { }
+type 'a some = { value : 'a }
+type none = { }
 ```
 
 ## bare unions (union)
 ```ml
-union 'a option = {
-    some : Some 'a
-    none : None
+union option = {
+    some : 'a some
+    none : none
 }
 ```
 
 ## ADTs
 ```ml
-type 'a adt_option = Some of 'a | None
+type 'a adt_option =
+    | 'a some
+    | none
 ```
 
 ## ADTs sugar (data)
