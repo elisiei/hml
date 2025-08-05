@@ -1,45 +1,52 @@
 module data
 
-import parser as _ { Operator }
+import parser as _ { TokenType }
 
 pub type ExprIndex = int
 
 // a
 pub struct ValueExpr {
+pub:
 	value EnvironmentIndex
 }
 
 // a + a
 pub struct BinaryExpr {
-	lhs_expr ExprIndex
-	rhs_expr ExprIndex
-	infix_op Operator
+pub:
+	lhs      ExprIndex
+	infix_op TokenType
+	rhs      ExprIndex
 }
 
 // -a
 pub struct UnaryExpr {
-	prefix_op Operator
-	conseq    ExprIndex
+pub:
+	prefix TokenType
+	conseq ExprIndex
 }
 
 // f a
 pub struct FunctionCallExpr {
+pub:
 	fun  EnvironmentIndex
 	expr ExprIndex
 }
 
 // (a)
 pub struct ParenthesesExpr {
+pub:
 	expr ExprIndex
 }
 
 // [a]
 pub struct BracketsExpr {
+pub:
 	expr ExprIndex
 }
 
 // {a}
 pub struct CurlyBracesExpr {
+pub:
 	expr ExprIndex
 }
 
@@ -78,13 +85,62 @@ pub mut:
 }
 
 @[inline]
-pub fn (mut eb ExprBatch) add(type ExprType, expr ExprData) {
-	eb.exprs << expr
-	eb.types << type
+pub fn (mut eb ExprBatch) add(expr Expr) int {
+	match expr {
+		ValueExpr {
+			eb.types << .value
+			eb.exprs << ExprData{
+				value: expr
+			}
+		}
+		UnaryExpr {
+			eb.types << .unary
+			eb.exprs << ExprData{
+				unary: expr
+			}
+		}
+		BinaryExpr {
+			eb.types << .binary
+			eb.exprs << ExprData{
+				binary: expr
+			}
+		}
+		FunctionCallExpr {
+			eb.types << .function
+			eb.exprs << ExprData{
+				function: expr
+			}
+		}
+		ParenthesesExpr {
+			eb.types << .parentheses
+			eb.exprs << ExprData{
+				parentheses: expr
+			}
+		}
+		BracketsExpr {
+			eb.types << .brackets
+			eb.exprs << ExprData{
+				brackets: expr
+			}
+		}
+		CurlyBracesExpr {
+			eb.types << .curly_braces
+			eb.exprs << ExprData{
+				curly_braces: expr
+			}
+		}
+	}
+
+	return eb.types.len - 1
+}
+
+pub fn (mut eb ExprBatch) clear() {
+	eb.exprs.clear()
+	eb.types.clear()
 }
 
 @[inline; unsafe]
-pub fn (mut eb ExprBatch) get(frame ExprIndex) Expr {
+pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 	$if debug {
 		if frame >= eb.exprs.len {
 			panic('Invalid ExprIndex')

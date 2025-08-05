@@ -2,7 +2,7 @@ module repl
 
 import parser as _ { Token, Tokenizer }
 import data as _ { Environment, Value }
-import impl as _ { TreeWalker }
+import impl as _ { Interpreter }
 import readline { read_line }
 
 pub struct Repl {
@@ -37,16 +37,16 @@ pub fn (r Repl) read(input string, tip int) ![]Token {
 	return tokens
 }
 
+@[unsafe]
 pub fn (r Repl) eval(ast []Token) !Value {
-	mut tw := TreeWalker{
+	mut interpreter := Interpreter{
 		input: r.program.bytestr()
 		env:   r.env
 		stack: ast
 	}
 
-	res := tw.eval_expr() or { panic('Error evaluating expression: ${err}') }
-
-	return res.value
+	res := interpreter.interpret() or { panic(err) }
+	return res
 }
 
 // fn (r Repl) print(t VuaType) {
@@ -78,7 +78,7 @@ pub fn (mut r Repl) loop() ! {
 		}
 
 		mut tokens := r.read(input, tip)!
-		mut expr := r.eval(tokens)!
+		mut expr := unsafe { r.eval(tokens)! }
 		r.print(mut expr)
 	}
 }

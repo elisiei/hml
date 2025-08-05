@@ -9,10 +9,6 @@ pub:
 	tag TokenType
 }
 
-pub fn (t Token) is_operator() bool {
-	return t.tag in [.operator, .operator_len2, .operator_len3]
-}
-
 pub fn (t Token) is_prefix() bool {
 	return t.tag == .prefix
 }
@@ -33,7 +29,7 @@ pub fn (t Token) is_keyword() bool {
 	return t.tag == .keyword
 }
 
-pub enum TokenType as u8 {
+pub enum TokenType {
 	eof
 	nil
 	string
@@ -48,18 +44,59 @@ pub enum TokenType as u8 {
 	comment
 	colon
 	newline
-	equal
-	dot
 	angle_bracket_left
 	angle_bracket_right
 	keyword
-	operator
-	operator_len2
-	operator_len3
 	prefix
 	parentheses_left
 	parentheses_right
 	sigil
 	semicolon
+	// operators
+	dot
+	dotdot
+	plus
+	minus
+	astherisk
+	slash
+	percentage
+	plusdot
+	minusdot
+	astheriskdot
+	slashdot
+	percentagedot
+	and
+	or
+	ampersand
 	pipe
+	hash
+	exclamation
+	caret
+	equal
+	equalequal
+	tildeequal
+	lessthan
+	greaterthan
+	lessthanorequal
+	greaterthanorequal
+	arrow
+	end
+}
+
+pub fn (o TokenType) operator_length() int {
+	return match o {
+		.plus, .minus, .astherisk, .slash, .percentage, .dot, .comma, .equal {
+			1
+		}
+		.plusdot, .minusdot, .astheriskdot, .slashdot, .percentagedot, .dotdot, .equalequal,
+		.tildeequal, .greaterthan, .lessthan, .or, .arrow {
+			2
+		}
+		.and {
+			3
+		}
+		else {
+			panic('invalid operator tag ${o}')
+		}
+	}
 }

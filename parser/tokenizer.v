@@ -178,16 +178,13 @@ fn (mut t Tokenizer) parse_id() !Token {
 			Token{t.tip + start_index, .false}
 		}
 		'or' {
-			Token{t.tip + start_index, .operator_len2}
+			Token{t.tip + start_index, .or}
 		}
 		'and' {
-			Token{t.tip + start_index, .operator_len3}
-		}
-		'let', 'let!', 'let@', 'let$', 'let&' {
-			Token{t.tip + start_index, .keyword}
+			Token{t.tip + start_index, .and}
 		}
 		'end' {
-			Token{t.tip + start_index, .keyword}
+			Token{t.tip + start_index, .end}
 		}
 		else {
 			if _some := constants.keywords[s.bytestr()] {

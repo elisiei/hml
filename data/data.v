@@ -2,6 +2,8 @@ module data
 
 import parser as _ { Token }
 
+pub type ValueIndex = int
+
 pub struct Nil {}
 
 pub struct Bool {
@@ -184,6 +186,67 @@ pub struct ValueBatch {
 pub mut:
 	values []Data
 	types  []Type
+}
+
+pub fn (mut vb ValueBatch) clear() {
+	vb.values.clear()
+	vb.types.clear()
+}
+
+@[inline]
+pub fn (mut vb ValueBatch) add(v Value) ValueIndex {
+	match v {
+		Nil {
+			vb.types << .nil
+			vb.values << Data{
+				nil: v
+			}
+		}
+		Number {
+			vb.types << .number
+			vb.values << Data{
+				number: v
+			}
+		}
+		Bool {
+			vb.types << .bool
+			vb.values << Data{
+				bool: v
+			}
+		}
+		String {
+			vb.types << .bool
+			vb.values << Data{
+				string: v
+			}
+		}
+		Function {
+			vb.types << .function
+			vb.values << Data{
+				function: v
+			}
+		}
+		Table {
+			vb.types << .table
+			vb.values << Data{
+				table: v
+			}
+		}
+	}
+
+	return vb.types.len - 1
+}
+
+@[inline; unsafe]
+pub fn (vb ValueBatch) get(index ValueIndex) Value {
+	return match vb.types[index] {
+		.nil { Value(vb.values[index].nil) }
+		.number { Value(vb.values[index].number) }
+		.bool { Value(vb.values[index].bool) }
+		.string { Value(vb.values[index].string) }
+		.function { Value(vb.values[index].function) }
+		.table { Value(vb.values[index].table) }
+	}
 }
 
 @[inline; unsafe]

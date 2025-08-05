@@ -42,12 +42,7 @@ pub fn (mut e Evaluator) recalc_id() !string {
 }
 
 pub fn (mut e Evaluator) recalc_op(tag TokenType) !(string, Operator) {
-	len := match tag {
-		.operator { 1 }
-		.operator_len2 { 2 }
-		.operator_len3 { 3 }
-		else { return error('invalid operator tag ${tag}') }
-	}
+	len := tag.operator_length()
 
 	mut scanner := e.scanner()
 	scanner.advance(e.start)

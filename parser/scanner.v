@@ -39,6 +39,7 @@ pub fn (mut s Scanner) push_frame() !int {
 
 		s.stack = new_stack
 	}
+
 	if s.frame > s.input.len {
 		return error('Buffer too small to push ${s.frame}/${s.input.len}')
 	}

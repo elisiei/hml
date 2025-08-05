@@ -38,49 +38,40 @@ pub:
 	prec  Precedence    // the precedence of the operator, used to determine the order of operations
 }
 
-pub fn (o Operator) length() int {
-	return match o.tag {
-		.operator { 1 }
-		.operator_len2 { 2 }
-		.operator_len3 { 3 }
-		else { panic('invalid operator tag ${o.tag}') }
-	}
-}
-
 // Example precedence (from high to low):
 // 1. () [] . ->   # Grouping, member access
 // the others are self explanatory
 pub const operators = {
 	// Arithmetic
-	'+':   Operator{Token{0, .operator}, .left, .binary, .additive}
-	'-':   Operator{Token{0, .operator}, .left, .unary_binary, .additive}
-	'*':   Operator{Token{0, .operator}, .left, .binary, .multiplicative}
-	'/':   Operator{Token{0, .operator}, .left, .binary, .multiplicative}
-	'%':   Operator{Token{0, .operator}, .left, .binary, .multiplicative}
+	'+':   Operator{Token{0, .plus}, .left, .binary, .additive}
+	'-':   Operator{Token{0, .minus}, .left, .unary_binary, .additive}
+	'*':   Operator{Token{0, .astherisk}, .left, .binary, .multiplicative}
+	'/':   Operator{Token{0, .slash}, .left, .binary, .multiplicative}
+	'%':   Operator{Token{0, .percentage}, .left, .binary, .multiplicative}
 	// Floating point arithmetic
-	'+.':  Operator{Token{0, .operator_len2}, .left, .binary, .additive}
-	'-.':  Operator{Token{0, .operator_len2}, .left, .binary, .additive}
-	'*.':  Operator{Token{0, .operator_len2}, .left, .binary, .multiplicative}
-	'/.':  Operator{Token{0, .operator_len2}, .left, .binary, .multiplicative}
-	'%.':  Operator{Token{0, .operator_len2}, .left, .binary, .multiplicative}
+	'+.':  Operator{Token{0, .plusdot}, .left, .binary, .additive}
+	'-.':  Operator{Token{0, .minusdot}, .left, .binary, .additive}
+	'*.':  Operator{Token{0, .astheriskdot}, .left, .binary, .multiplicative}
+	'/.':  Operator{Token{0, .slashdot}, .left, .binary, .multiplicative}
+	'%.':  Operator{Token{0, .percentagedot}, .left, .binary, .multiplicative}
 	// Comparison
-	'==':  Operator{Token{0, .operator_len2}, .none, .binary, .equality}
-	'~=':  Operator{Token{0, .operator_len2}, .none, .binary, .equality}
-	'<':   Operator{Token{0, .operator}, .none, .binary, .relational}
-	'>':   Operator{Token{0, .operator}, .none, .binary, .relational}
-	'<=':  Operator{Token{0, .operator_len2}, .none, .binary, .relational}
-	'>=':  Operator{Token{0, .operator_len2}, .none, .binary, .relational}
+	'==':  Operator{Token{0, .equalequal}, .none, .binary, .equality}
+	'~=':  Operator{Token{0, .tildeequal}, .none, .binary, .equality}
+	'<':   Operator{Token{0, .greaterthan}, .none, .binary, .relational}
+	'>':   Operator{Token{0, .lessthan}, .none, .binary, .relational}
+	'<=':  Operator{Token{0, .greaterthanorequal}, .none, .binary, .relational}
+	'>=':  Operator{Token{0, .lessthanorequal}, .none, .binary, .relational}
 	// Logical
-	'and': Operator{Token{0, .operator_len3}, .left, .binary, .logical_and}
-	'or':  Operator{Token{0, .operator_len2}, .left, .binary, .logical_or}
+	'and': Operator{Token{0, .and}, .left, .binary, .logical_and}
+	'or':  Operator{Token{0, .or}, .left, .binary, .logical_or}
 	// Concatenation
-	'..':  Operator{Token{0, .operator_len2}, .left, .binary, .additive}
+	'..':  Operator{Token{0, .dotdot}, .left, .binary, .additive}
 	// Comma
-	',':   Operator{Token{0, .operator}, .left, .binary, .comma}
+	',':   Operator{Token{0, .comma}, .left, .binary, .comma}
 	// Member access
-	'.':   Operator{Token{0, .operator}, .left, .binary, .member_access}
+	'.':   Operator{Token{0, .dot}, .left, .binary, .member_access}
 	// Pipe operator
-	'->':  Operator{Token{0, .operator_len2}, .left, .binary, .member_access}
+	'->':  Operator{Token{0, .arrow}, .left, .binary, .member_access}
 	// Assignment
-	'=':   Operator{Token{0, .operator}, .right, .binary, .assignment}
+	'=':   Operator{Token{0, .equal}, .right, .binary, .assignment}
 }
