@@ -12,7 +12,7 @@ pub mut:
 	frame     int
 	max_pos   int
 	exprs     ExprBatch
-	last_expr Expr
+	acc_value Value
 }
 
 pub fn (i Interpreter) end_of_input() bool {
@@ -49,7 +49,7 @@ pub fn (mut i Interpreter) expect(tag TokenType) bool {
 }
 
 pub fn (mut i Interpreter) primitive() !Value {
-	token := i.next() or { return error('eof in ${@FN} ${i.stack[i.frame - 1]}') }
+	token := i.next() or { return i.acc_value }
 	mut e := Evaluator{i.input, token.start}
 
 	match token.tag {
@@ -82,51 +82,39 @@ pub fn (mut i Interpreter) primitive() !Value {
 
 pub fn (mut i Interpreter) expr() !Expr {
 	e := i.expr_or()!
-	assert i.frame == i.stack.len
-
 	i.exprs.add(e)
+	// eprintln('...')
 	return e
 }
 
 pub fn (mut i Interpreter) expr_or() !Expr {
 	mut lhs := i.expr_and()!
-
 	for i.expect(.or) {
 		lhs_index := i.exprs.add(lhs)
-
 		rhs := i.expr_and()!
 		rhs_index := i.exprs.add(rhs)
-
 		lhs = BinaryExpr{lhs_index, .or, rhs_index}
 	}
-
 	return lhs
 }
 
 pub fn (mut i Interpreter) expr_and() !Expr {
 	mut lhs := i.expr_eq()!
-
 	for i.expect(.and) {
 		lhs_index := i.exprs.add(lhs)
-
 		rhs := i.expr_eq()!
 		rhs_index := i.exprs.add(rhs)
-
 		lhs = BinaryExpr{lhs_index, .and, rhs_index}
 	}
-
 	return lhs
 }
 
 pub fn (mut i Interpreter) expr_eq() !Expr {
 	mut lhs := i.expr_noteq()!
-
 	for i.expect(.equalequal) {
 		lhs_index := i.exprs.add(lhs)
-
 		rhs := i.expr_noteq()!
 		rhs_index := i.exprs.add(rhs)
-
 		lhs = BinaryExpr{lhs_index, .equalequal, rhs_index}
 	}
 
@@ -134,21 +122,175 @@ pub fn (mut i Interpreter) expr_eq() !Expr {
 }
 
 pub fn (mut i Interpreter) expr_noteq() !Expr {
-	mut lhs := i.single()!
-
+	mut lhs := i.expr_gt()!
 	for i.expect(.tildeequal) {
 		lhs_index := i.exprs.add(lhs)
-
-		rhs := i.single()!
+		rhs := i.expr_gt()!
 		rhs_index := i.exprs.add(rhs)
-
 		lhs = BinaryExpr{lhs_index, .tildeequal, rhs_index}
 	}
 
 	return lhs
 }
 
-pub fn (mut i Interpreter) single() !Expr {
+pub fn (mut i Interpreter) expr_gt() !Expr {
+	mut lhs := i.expr_lt()!
+	for i.expect(.greaterthan) {
+		lhs_index := i.exprs.add(lhs)
+
+		rhs := i.expr_lt()!
+		rhs_index := i.exprs.add(rhs)
+		lhs = BinaryExpr{lhs_index, .greaterthan, rhs_index}
+	}
+	return lhs
+}
+
+pub fn (mut i Interpreter) expr_lt() !Expr {
+	mut lhs := i.expr_ge()!
+	for i.expect(.lessthan) {
+		lhs_index := i.exprs.add(lhs)
+		rhs := i.expr_ge()!
+		rhs_index := i.exprs.add(rhs)
+		lhs = BinaryExpr{lhs_index, .lessthan, rhs_index}
+	}
+	return lhs
+}
+
+pub fn (mut i Interpreter) expr_ge() !Expr {
+	mut lhs := i.expr_le()!
+	for i.expect(.greaterthanequal) {
+		lhs_index := i.exprs.add(lhs)
+		rhs := i.expr_le()!
+		rhs_index := i.exprs.add(rhs)
+		lhs = BinaryExpr{lhs_index, .greaterthanequal, rhs_index}
+	}
+	return lhs
+}
+
+pub fn (mut i Interpreter) expr_le() !Expr {
+	mut lhs := i.expr_sum()!
+	for i.expect(.lessthanequal) {
+		lhs_index := i.exprs.add(lhs)
+		rhs := i.expr_sum()!
+		rhs_index := i.exprs.add(rhs)
+		lhs = BinaryExpr{lhs_index, .lessthanequal, rhs_index}
+	}
+	return lhs
+}
+
+pub fn (mut i Interpreter) expr_sum() !Expr {
+	mut lhs := i.expr_term()!
+	for {
+		if i.expect(.plus) {
+			lhs_index := i.exprs.add(lhs)
+			rhs := i.expr_term()!
+			rhs_index := i.exprs.add(rhs)
+			lhs = BinaryExpr{lhs_index, .plus, rhs_index}
+		} else if i.expect(.minus) {
+			lhs_index := i.exprs.add(lhs)
+			rhs := i.expr_term()!
+			rhs_index := i.exprs.add(rhs)
+			lhs = BinaryExpr{lhs_index, .minus, rhs_index}
+		} else {
+			break
+		}
+	}
+	return lhs
+}
+
+pub fn (mut i Interpreter) expr_term() !Expr {
+	mut lhs := i.expr_unary()!
+	for {
+		if i.expect(.astherisk) {
+			lhs_index := i.exprs.add(lhs)
+			rhs := i.expr_unary()!
+			rhs_index := i.exprs.add(rhs)
+			lhs = BinaryExpr{lhs_index, .astherisk, rhs_index}
+		} else if i.expect(.slash) {
+			lhs_index := i.exprs.add(lhs)
+			rhs := i.expr_unary()!
+			rhs_index := i.exprs.add(rhs)
+			lhs = BinaryExpr{lhs_index, .slash, rhs_index}
+		} else if i.expect(.percentage) {
+			lhs_index := i.exprs.add(lhs)
+			rhs := i.expr_unary()!
+			rhs_index := i.exprs.add(rhs)
+			lhs = BinaryExpr{lhs_index, .percentage, rhs_index}
+		} else {
+			break
+		}
+	}
+	return lhs
+}
+
+pub fn (mut i Interpreter) expr_unary() !Expr {
+	if i.expect(.plus) {
+		// unary plus
+		return i.expr_unary()!
+	} else if i.expect(.minus) {
+		// unary minus
+		single := i.expr_unary()!
+		index := i.exprs.add(single)
+		return BinaryExpr{index, .minus, index}
+	} else if i.expect(.not) {
+		// unary not
+		single := i.expr_unary()!
+		index := i.exprs.add(single)
+		return BinaryExpr{index, .not, index}
+	} else if i.expect(.tilde) {
+		// unary tilde
+		single := i.expr_unary()!
+		index := i.exprs.add(single)
+		return BinaryExpr{index, .tilde, index}
+	}
+	return i.expr_pow()!
+}
+
+pub fn (mut i Interpreter) expr_pow() !Expr {
+	mut lhs := i.expr_single()!
+	for i.expect(.caret) {
+		lhs_index := i.exprs.add(lhs)
+		rhs := i.expr_single()!
+		rhs_index := i.exprs.add(rhs)
+		lhs = BinaryExpr{lhs_index, .caret, rhs_index}
+	}
+	return lhs
+}
+
+pub fn (mut i Interpreter) expr_single() !Expr {
+	return i.expr_let()
+}
+
+pub fn (mut i Interpreter) expr_let() !Expr {
+	mut lhs := i.expr_primitive()!
+	for i.expect(.let) {
+		lhs_index := i.exprs.add(lhs)
+
+		next := i.next() or {
+			// maybe there's a better way to handle this
+			return error('expected identifier after let')
+		}
+
+		if !next.is_identifier() {
+			return error('expected identifier after let, got ${next.tag}')
+		}
+
+		mut e := Evaluator{i.input, next.start}
+		name := e.recalc_id()!
+
+		if !i.expect(.equal) {
+			return error('expected = after identifier ${name}')
+		}
+
+		rhs := i.expr_primitive()!
+		rhs_index := i.exprs.add(rhs)
+		lhs = BinaryExpr{lhs_index, .equal, rhs_index}
+	}
+
+	return lhs
+}
+
+pub fn (mut i Interpreter) expr_primitive() !Expr {
 	primitive := i.primitive()!
 	index := i.env.values.add(primitive)
 
@@ -156,66 +298,23 @@ pub fn (mut i Interpreter) single() !Expr {
 }
 
 @[unsafe]
-pub fn (mut i Interpreter) interpret_one() !Value {
-	expr := i.expr() or { return error('no value') }
-	// eprintln('expressions ${i.exprs.types}')
+pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
+	for index, e in i.exprs.iter() {
+		eprintln('expr(${index}): ${e}')
+	}
 
 	match expr {
 		BinaryExpr {
 			match expr.infix_op {
-				.and {
-					left, right := i.env.values.get(expr.lhs), i.env.values.get(expr.rhs)
-					if left is Bool && right is Bool {
-						res := left.value && right.value
-						return Bool{res}
-					}
-					assert false
-				}
-				.or {
-					left, right := i.env.values.get(expr.lhs), i.env.values.get(expr.rhs)
-					if left is Bool && right is Bool {
-						res := left.value || right.value
-						return Bool{res}
-					}
-					assert false
-				}
+				// working interpreter finally 8:27 of august 5th 2025!
 				.plus {
-					left, right := i.env.values.get(expr.lhs), i.env.values.get(expr.rhs)
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+
+					// eprintln('left ${left} right ${right}')
 					if left is Number && right is Number {
 						res := left.value.int() + right.value.int()
 						return Number{res.str()}
-					}
-					assert false
-				}
-				.minus {
-					left, right := i.env.values.get(expr.lhs), i.env.values.get(expr.rhs)
-					if left is Number && right is Number {
-						res := left.value.int() - right.value.int()
-						return Number{res.str()}
-					}
-					assert false
-				}
-				.equalequal {
-					left, right := i.env.values.get(expr.lhs), i.env.values.get(expr.rhs)
-					if left is Number && right is Number {
-						res := left.value.int() == right.value.int()
-						return Bool{res}
-					}
-					if left is Bool && right is Bool {
-						res := left.value == right.value
-						return Bool{res}
-					}
-					assert false
-				}
-				.tildeequal {
-					left, right := i.env.values.get(expr.lhs), i.env.values.get(expr.rhs)
-					if left is Number && right is Number {
-						res := left.value.int() != right.value.int()
-						return Bool{res}
-					}
-					if left is Bool && right is Bool {
-						res := left.value != right.value
-						return Bool{res}
 					}
 					assert false
 				}
@@ -225,7 +324,7 @@ pub fn (mut i Interpreter) interpret_one() !Value {
 			}
 		}
 		ValueExpr {
-			v := i.env.values.get(expr.value)
+			v := i.env.values.safe_get(expr.value)!
 			return v
 		}
 		else {
@@ -238,15 +337,14 @@ pub fn (mut i Interpreter) interpret_one() !Value {
 
 @[inline; unsafe]
 pub fn (mut i Interpreter) interpret() !Value {
-	// eprintln('got ${i.stack.map(it.tag)}')
-
-	mut v := Value(Nil{})
+	eprintln('got ${i.stack.map(it.tag)}')
 
 	for !i.end_of_input() {
-		v = i.interpret_one()!
-		i.exprs.clear()
+		expr := i.expr()!
+		i.acc_value = i.interpret_one(expr)!
 		i.env.values.clear()
+		i.exprs.clear()
 	}
 
-	return v
+	return i.acc_value
 }

@@ -59,8 +59,8 @@ pub const operators = {
 	'~=':  Operator{Token{0, .tildeequal}, .none, .binary, .equality}
 	'<':   Operator{Token{0, .greaterthan}, .none, .binary, .relational}
 	'>':   Operator{Token{0, .lessthan}, .none, .binary, .relational}
-	'<=':  Operator{Token{0, .greaterthanorequal}, .none, .binary, .relational}
-	'>=':  Operator{Token{0, .lessthanorequal}, .none, .binary, .relational}
+	'<=':  Operator{Token{0, .greaterthanequal}, .none, .binary, .relational}
+	'>=':  Operator{Token{0, .lessthanequal}, .none, .binary, .relational}
 	// Logical
 	'and': Operator{Token{0, .and}, .left, .binary, .logical_and}
 	'or':  Operator{Token{0, .or}, .left, .binary, .logical_or}

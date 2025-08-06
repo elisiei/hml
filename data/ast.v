@@ -68,6 +68,11 @@ pub type Expr = ValueExpr
 	| BracketsExpr
 	| CurlyBracesExpr
 
+pub enum Side {
+	left
+	right
+}
+
 pub enum ExprType {
 	value
 	unary
@@ -155,6 +160,28 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.brackets { Expr(eb.exprs[frame].brackets) }
 		.curly_braces { Expr(eb.exprs[frame].curly_braces) }
 	}
+}
+
+pub fn (eb ExprBatch) iter() Iterator {
+	return Iterator{
+		batch: eb
+		index: 0
+	}
+}
+
+pub struct Iterator {
+	batch ExprBatch
+pub mut:
+	index int
+}
+
+pub fn (mut it Iterator) next() ?Expr {
+	if it.index >= it.batch.exprs.len {
+		return none
+	}
+	e := unsafe {it.batch.get(it.index)}
+	it.index++
+	return e
 }
 
 @[inline]

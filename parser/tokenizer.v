@@ -165,8 +165,8 @@ fn (mut t Tokenizer) parse_id() !Token {
 	}
 
 	return match s.bytestr() {
-		'not', 'neg' {
-			Token{t.tip + start_index, .prefix}
+		'not' {
+			Token{t.tip + start_index, .not}
 		}
 		'nil' {
 			Token{t.tip + start_index, .nil}
@@ -185,6 +185,12 @@ fn (mut t Tokenizer) parse_id() !Token {
 		}
 		'end' {
 			Token{t.tip + start_index, .end}
+		}
+		'let' {
+			Token{t.tip + start_index, .let}
+		}
+		'mod' {
+			Token{t.tip + start_index, .mod}
 		}
 		else {
 			if _some := constants.keywords[s.bytestr()] {

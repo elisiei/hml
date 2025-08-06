@@ -9,10 +9,6 @@ pub:
 	tag TokenType
 }
 
-pub fn (t Token) is_prefix() bool {
-	return t.tag == .prefix
-}
-
 pub fn (t Token) is_parentheses() bool {
 	return t.tag in [.parentheses_left, .parentheses_right]
 }
@@ -30,7 +26,9 @@ pub fn (t Token) is_keyword() bool {
 }
 
 pub enum TokenType {
+	// zero value
 	eof
+	// primitives
 	nil
 	string
 	number
@@ -39,19 +37,23 @@ pub enum TokenType {
 	false
 	table_start
 	table_end
+	// names
 	identifier
+	keyword
+	// punctuation
 	comma
 	comment
 	colon
 	newline
 	angle_bracket_left
 	angle_bracket_right
-	keyword
-	prefix
 	parentheses_left
 	parentheses_right
 	sigil
 	semicolon
+	// keywords
+	not
+	let
 	// operators
 	dot
 	dotdot
@@ -65,6 +67,7 @@ pub enum TokenType {
 	astheriskdot
 	slashdot
 	percentagedot
+	mod
 	and
 	or
 	ampersand
@@ -77,19 +80,20 @@ pub enum TokenType {
 	tildeequal
 	lessthan
 	greaterthan
-	lessthanorequal
-	greaterthanorequal
+	lessthanequal
+	greaterthanequal
 	arrow
+	tilde
 	end
 }
 
 pub fn (o TokenType) operator_length() int {
 	return match o {
-		.plus, .minus, .astherisk, .slash, .percentage, .dot, .comma, .equal {
+		.plus, .minus, .astherisk, .slash, .percentage, .dot, .comma, .equal, .tilde {
 			1
 		}
 		.plusdot, .minusdot, .astheriskdot, .slashdot, .percentagedot, .dotdot, .equalequal,
-		.tildeequal, .greaterthan, .lessthan, .or, .arrow {
+		.tildeequal, .greaterthan, .lessthan, .or, .arrow, .lessthanequal, .greaterthanequal {
 			2
 		}
 		.and {

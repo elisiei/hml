@@ -250,6 +250,21 @@ pub fn (vb ValueBatch) get(index ValueIndex) Value {
 }
 
 @[inline; unsafe]
+pub fn (vb ValueBatch) safe_get(index ValueIndex) !Value {
+	$if debug {
+		if index < 0 || index >= vb.types.len {
+			panic('Index out of bounds: ${index} for ValueBatch of size ${vb.types.len}')
+		}
+	}
+
+	if _ := vb.types[index] {
+		return vb.get(index)
+	}
+
+	return error('No value at index ${index} in ${@FN}')
+}
+
+@[inline; unsafe]
 pub fn (d Data) into_value(t Type) Value {
 	return match t {
 		.nil { d.nil }
