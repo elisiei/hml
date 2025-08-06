@@ -249,7 +249,7 @@ pub fn (vb ValueBatch) get(index ValueIndex) Value {
 	}
 }
 
-@[inline; unsafe]
+@[inline]
 pub fn (vb ValueBatch) safe_get(index ValueIndex) !Value {
 	$if debug {
 		if index < 0 || index >= vb.types.len {
@@ -258,7 +258,7 @@ pub fn (vb ValueBatch) safe_get(index ValueIndex) !Value {
 	}
 
 	if _ := vb.types[index] {
-		return vb.get(index)
+		return unsafe { vb.get(index) }
 	}
 
 	return error('No value at index ${index} in ${@FN}')

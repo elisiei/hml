@@ -1,6 +1,6 @@
 module impl
 
-import data as _ { BinaryExpr, Bool, Environment, Expr, ExprBatch, Nil, Number, String, UnaryExpr, Value, ValueExpr, ParenthesesExpr }
+import data as _ { BinaryExpr, Bool, Environment, Expr, ExprBatch, Nil, Number, ParenthesesExpr, String, UnaryExpr, Value, ValueExpr }
 import parser as _ { Token, TokenType }
 import math
 
@@ -83,7 +83,6 @@ pub fn (mut i Interpreter) primitive() !Value {
 pub fn (mut i Interpreter) expr() !Expr {
 	e := i.expr_or()!
 	i.exprs.add(e)
-	// eprintln('...')
 	return e
 }
 
@@ -258,36 +257,7 @@ pub fn (mut i Interpreter) expr_pow() !Expr {
 }
 
 pub fn (mut i Interpreter) expr_single() !Expr {
-	return i.expr_let()
-}
-
-pub fn (mut i Interpreter) expr_let() !Expr {
-	mut lhs := i.expr_parentheses()!
-	for i.expect(.let) {
-		lhs_index := i.exprs.add(lhs)
-
-		next := i.next() or {
-			// maybe there's a better way to handle this
-			return error('expected identifier after let')
-		}
-
-		if !next.is_identifier() {
-			return error('expected identifier after let, got ${next.tag}')
-		}
-
-		mut e := Evaluator{i.input, next.start}
-		name := e.recalc_id()!
-
-		if !i.expect(.equal) {
-			return error('expected = after identifier ${name}')
-		}
-
-		rhs := i.expr_parentheses()!
-		rhs_index := i.exprs.add(rhs)
-		lhs = BinaryExpr{lhs_index, .equal, rhs_index}
-	}
-
-	return lhs
+	return i.expr_parentheses()
 }
 
 pub fn (mut i Interpreter) expr_parentheses() !Expr {
@@ -304,7 +274,27 @@ pub fn (mut i Interpreter) expr_parentheses() !Expr {
 		return ParenthesesExpr{start, end}
 	}
 
-	return i.expr_primitive()!
+	return i.expr_var()!
+}
+
+pub fn (mut i Interpreter) expr_var() !Expr {
+	if token := i.next() {
+		if !token.is_identifier() {
+			i.frame--
+			return i.expr_primitive()
+		}
+
+		mut e := Evaluator{i.input, token.start}
+		name := e.recalc_id()!
+
+		if index, _ := i.env.get(name) {
+			return ValueExpr{index}
+		}
+
+		return error('variable ${name} not found')
+	}
+
+	return i.expr_primitive()
 }
 
 pub fn (mut i Interpreter) expr_primitive() !Expr {
@@ -316,11 +306,11 @@ pub fn (mut i Interpreter) expr_primitive() !Expr {
 
 @[unsafe]
 pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
-	$if debug {
-		for index, e in i.exprs.iter() {
-			eprintln('expr(${index}): ${e}')
-		}
+	//$if debug {
+	for index, e in i.exprs.iter() {
+		eprintln('expr(${index}): ${e}')
 	}
+	//}
 
 	match expr {
 		BinaryExpr {
@@ -498,7 +488,6 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 		}
 		ParenthesesExpr {
 			start, end := int(expr.start), int(expr.end)
-			eprintln('expressions: ${i.exprs.types[start..end]}')
 
 			if start == end {
 				return Nil{}
