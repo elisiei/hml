@@ -1,7 +1,7 @@
 module repl
 
 import parser as _ { Token, Tokenizer }
-import data as _ { Environment, Value }
+import data as _ { Environment, ExprBatch, Value }
 import impl as _ { Interpreter }
 import readline { read_line }
 
@@ -11,6 +11,7 @@ pub:
 pub mut:
 	env     &Environment = &Environment{}
 	program []u8         = []u8{len: 0, cap: 128, init: 0}
+	exprs   &ExprBatch   = &ExprBatch{}
 }
 
 /**
@@ -46,6 +47,7 @@ pub fn (r Repl) eval(ast []Token) !Value {
 		input: r.program.bytestr()
 		env:   r.env
 		stack: ast
+		exprs: r.exprs
 	}
 
 	res := interpreter.interpret() or { panic(err) }

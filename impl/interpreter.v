@@ -1,6 +1,6 @@
 module impl
 
-import data as _ { BinaryExpr, Bool, Environment, Expr, ExprBatch, Nil, Number, ParenthesesExpr, String, UnaryExpr, Value, ValueExpr }
+import data as _ { BinaryExpr, Bool, Environment, Expr, ExprBatch, LetExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
 import parser as _ { Token, TokenType }
 import math
 
@@ -12,7 +12,7 @@ pub mut:
 	env     &Environment
 	frame   int
 	max_pos int
-	exprs   ExprBatch
+	exprs   &ExprBatch
 }
 
 pub fn (i Interpreter) end_of_input() bool {
@@ -81,9 +81,36 @@ pub fn (mut i Interpreter) primitive() !Value {
 }
 
 pub fn (mut i Interpreter) expr() !Expr {
-	e := i.expr_or()!
+	e := i.expr_let()!
 	i.exprs.add(e)
 	return e
+}
+
+pub fn (mut i Interpreter) expr_let() !Expr {
+	if i.expect(.let) {
+		if token := i.next() {
+			if !token.is_identifier() {
+				i.frame--
+				return i.expr_or()
+			}
+			before := i.env.scopes.scope
+			defer {
+				i.env.scopes.set(before)
+			}
+
+			mut e := Evaluator{i.input, token.start}
+			name := e.recalc_id()!
+			if !i.expect(.equal) {
+				return error('expected = after identifier in let statement')
+			}
+			expr := i.expr_or()!
+
+			i.env.define(name, Thunk{i.exprs.add(expr), i.env.scopes.scope})
+			return LetExpr{name, i.env.scopes.scope}
+		}
+		return error('expected identifier after let')
+	}
+	return i.expr_or()
 }
 
 pub fn (mut i Interpreter) expr_or() !Expr {
@@ -283,12 +310,13 @@ pub fn (mut i Interpreter) expr_var() !Expr {
 			i.frame--
 			return i.expr_primitive()
 		}
-
 		mut e := Evaluator{i.input, token.start}
 		name := e.recalc_id()!
 
-		if index, _ := i.env.get(name) {
-			return ValueExpr{index}
+		if _, mut raw := i.env.get(name) {
+			val := i.thunk_force(mut raw)!
+			// eprintln('thunk forced: ${val}')
+			return ValueExpr{i.env.values.add(val)}
 		}
 
 		return error('variable ${name} not found')
@@ -306,11 +334,11 @@ pub fn (mut i Interpreter) expr_primitive() !Expr {
 
 @[unsafe]
 pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
-	//$if debug {
-	for index, e in i.exprs.iter() {
-		eprintln('expr(${index}): ${e}')
+	$if debug {
+		for index, e in i.exprs.iter() {
+			eprintln('expr(${index}): ${e}')
+		}
 	}
-	//}
 
 	match expr {
 		BinaryExpr {
@@ -500,6 +528,18 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 
 			return v
 		}
+		LetExpr {
+			_, raw := i.env.get(expr.name)!
+			var := raw.extract_value()
+			match var {
+				Thunk {
+					return String{expr.name}
+				}
+				else {
+					panic('???')
+				}
+			}
+		}
 		else {
 			return error('unsupported expression')
 		}
@@ -510,14 +550,11 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 
 @[inline; unsafe]
 pub fn (mut i Interpreter) interpret() !Value {
-	eprintln('got ${i.stack.map(it.tag)}')
+	// eprintln('got ${i.stack.map(it.tag)}')
 
 	mut v := Value(Nil{})
 	for !i.end_of_input() {
 		v = i.interpret_one(i.expr()!)!
-
-		i.env.values.clear()
-		i.exprs.clear()
 	}
 
 	return v

@@ -51,6 +51,12 @@ pub:
 	expr ExprIndex
 }
 
+pub struct LetExpr {
+pub:
+	name  string
+	scope ScopeIndex
+}
+
 pub union ExprData {
 	value        ValueExpr
 	unary        UnaryExpr
@@ -59,6 +65,7 @@ pub union ExprData {
 	parentheses  ParenthesesExpr
 	brackets     BracketsExpr
 	curly_braces CurlyBracesExpr
+	let LetExpr
 }
 
 pub type Expr = ValueExpr
@@ -68,6 +75,7 @@ pub type Expr = ValueExpr
 	| ParenthesesExpr
 	| BracketsExpr
 	| CurlyBracesExpr
+	| LetExpr
 
 pub enum Side {
 	left
@@ -82,6 +90,7 @@ pub enum ExprType {
 	parentheses
 	brackets
 	curly_braces
+	let
 }
 
 pub struct ExprBatch {
@@ -135,6 +144,12 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 				curly_braces: expr
 			}
 		}
+		LetExpr {
+			eb.types << .let
+			eb.exprs << ExprData{
+				let: expr
+			}
+		}
 	}
 
 	return eb.types.len - 1
@@ -160,7 +175,23 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.parentheses { Expr(eb.exprs[frame].parentheses) }
 		.brackets { Expr(eb.exprs[frame].brackets) }
 		.curly_braces { Expr(eb.exprs[frame].curly_braces) }
+		.let { Expr(eb.exprs[frame].let) }
 	}
+}
+
+@[inline]
+pub fn (eb ExprBatch) safe_get(frame ExprIndex) !Expr {
+	$if debug {
+		if frame < 0 || frame >= eb.exprs.len {
+			return none
+		}
+	}
+
+	if _ := eb.types[frame] {
+		return unsafe{eb.get(frame)}
+	}
+
+	return error('No expression at index ${frame} in ${@METHOD}')
 }
 
 pub fn (eb ExprBatch) iter() Iterator {

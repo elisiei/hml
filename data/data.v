@@ -1,47 +1,60 @@
 module data
 
-import parser as _ { Token }
+import parser as _
 
 pub type ValueIndex = int
 
+@[packed]
 pub struct Nil {}
 
+@[packed]
 pub struct Bool {
 pub:
 	value bool
 }
 
+@[packed]
 pub struct Number {
 pub:
 	value string // this makes sense for arbitrary length
 }
 
+@[packed]
 pub struct String {
 pub:
 	value string // string interning
 }
 
+@[packed]
 pub struct Table {
 pub mut:
 	index   map[string]int
 	entries []TableEntry
 }
 
+@[packed]
 pub struct TableEntry {
 pub:
 	lhs string
 	rhs Value
 }
 
+@[packed]
 pub struct Function {
 pub:
-	name  string
-	args  []string
-	body  []Token // slice of tokens representing the function body
+	param string
+	body  Expr
 	scope ScopeIndex
 }
 
-pub type Value = Nil | Bool | Number | String | Table | Function
+@[packed]
+pub struct Thunk {
+pub:
+	expr  ExprIndex
+	scope ScopeIndex
+}
+
+pub type Value = Nil | Bool | Number | String | Table | Function | Thunk
 
 pub fn (v Value) as_number() int {
 	match v {
@@ -106,6 +119,9 @@ pub fn (v Value) as_bool() bool {
 
 pub fn (v Value) as_string() string {
 	match v {
+		Thunk {
+			panic('Cannot convert thunk to string directly')
+		}
 		String {
 			return v.value
 		}
@@ -142,6 +158,9 @@ pub fn (v Value) as_string() string {
 @[inline]
 pub fn (v Value) typeof() Type {
 	match v {
+		Thunk {
+			panic('Cannot get type of thunk directly')
+		}
 		String {
 			return .string
 		}
@@ -163,7 +182,48 @@ pub fn (v Value) typeof() Type {
 	}
 }
 
+pub fn (v Value) into_data() Data {
+	match v {
+		Thunk {
+			return Data{
+				thunk: v
+			}
+		}
+		Nil {
+			return Data{
+				nil: v
+			}
+		}
+		Number {
+			return Data{
+				number: v
+			}
+		}
+		Bool {
+			return Data{
+				bool: v
+			}
+		}
+		String {
+			return Data{
+				string: v
+			}
+		}
+		Function {
+			return Data{
+				function: v
+			}
+		}
+		Table {
+			return Data{
+				table: v
+			}
+		}
+	}
+}
+
 pub enum Type as u8 {
+	thunk
 	string
 	number
 	bool
@@ -174,6 +234,7 @@ pub enum Type as u8 {
 
 pub union Data {
 pub:
+	thunk    Thunk
 	string   String
 	number   Number
 	bool     Bool
@@ -196,6 +257,12 @@ pub fn (mut vb ValueBatch) clear() {
 @[inline]
 pub fn (mut vb ValueBatch) add(v Value) ValueIndex {
 	match v {
+		Thunk {
+			vb.types << .thunk
+			vb.values << Data{
+				thunk: v
+			}
+		}
 		Nil {
 			vb.types << .nil
 			vb.values << Data{
@@ -240,6 +307,7 @@ pub fn (mut vb ValueBatch) add(v Value) ValueIndex {
 @[inline; unsafe]
 pub fn (vb ValueBatch) get(index ValueIndex) Value {
 	return match vb.types[index] {
+		.thunk { Value(vb.values[index].thunk) }
 		.nil { Value(vb.values[index].nil) }
 		.number { Value(vb.values[index].number) }
 		.bool { Value(vb.values[index].bool) }
@@ -261,12 +329,13 @@ pub fn (vb ValueBatch) safe_get(index ValueIndex) !Value {
 		return unsafe { vb.get(index) }
 	}
 
-	return error('No value at index ${index} in ${@FN}')
+	return error('No value at index ${index} in ${@METHOD}')
 }
 
 @[inline; unsafe]
 pub fn (d Data) into_value(t Type) Value {
 	return match t {
+		.thunk { d.thunk }
 		.nil { d.nil }
 		.number { d.number }
 		.bool { d.bool }

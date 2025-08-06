@@ -7,9 +7,9 @@ pub struct Scope {
 pub:
 	parent ScopeIndex = -1
 pub mut:
-	type_table    map[string]int
-	var_table     map[string]int
-	binding_table map[string]int
+	types  map[string]int
+	vars   map[string]int
+	thunks map[string]int
 }
 
 pub struct ScopeBatch {

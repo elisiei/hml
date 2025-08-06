@@ -1,6 +1,6 @@
 module data
 
-import parser as _ { Token }
+import parser as _
 
 pub type EnvironmentIndex = int
 
@@ -8,23 +8,28 @@ pub struct Environment {
 pub mut:
 	scopes ScopeBatch
 	values ValueBatch
-	vars   VarBatch
+	vars   []Var
 }
 
-pub fn (mut env Environment) define(name string, body []Token) {
-	index := env.vars.add(Lazy{name, body, env.scopes.scope})
+pub fn (mut env Environment) define(name string, thunk Thunk) {
+	var_data := Data{
+		thunk: thunk
+	}
+
+	env.vars << Var{name, .thunk, var_data, env.scopes.scope}
+
 	mut scope := env.scopes.current()
-	scope.binding_table[name] = index
+	scope.thunks[name] = env.vars.len - 1
 }
 
 pub fn (mut env Environment) delete(name string) bool {
 	mut scope := env.scopes.current()
-	if _ := scope.var_table[name] {
-		scope.var_table.delete(name)
+	if _ := scope.vars[name] {
+		scope.vars.delete(name)
 		return true
 	}
-	if _ := scope.binding_table[name] {
-		scope.binding_table.delete(name)
+	if _ := scope.thunks[name] {
+		scope.thunks.delete(name)
 		return true
 	}
 	return false
@@ -40,11 +45,11 @@ pub fn (mut env Environment) get(name string) !(int, Var) {
 	for {
 		mut scope := env.scopes.current()
 
-		if index := scope.var_table[name] {
-			return index, env.vars.get(index) or { continue }
+		if index := scope.vars[name] {
+			return index, env.vars[index] or { continue }
 		}
-		if index := scope.binding_table[name] {
-			return index, env.vars.get(index) or { continue }
+		if index := scope.thunks[name] {
+			return index, env.vars[index] or { continue }
 		}
 		if scope.parent == -1 {
 			break
@@ -56,41 +61,6 @@ pub fn (mut env Environment) get(name string) !(int, Var) {
 }
 
 pub fn (mut env Environment) set(name string, value Value) {
-	index, _ := env.get(name) or { panic('undefined variable "${name}"') }
-	eager := match value {
-		Nil {
-			Eager{name, .nil, Data{
-				nil: value
-			}, env.scopes.scope}
-		}
-		Bool {
-			Eager{name, .bool, Data{
-				bool: value
-			}, env.scopes.scope}
-		}
-		Number {
-			Eager{name, .number, Data{
-				number: value
-			}, env.scopes.scope}
-		}
-		String {
-			Eager{name, .string, Data{
-				string: value
-			}, env.scopes.scope}
-		}
-		Function {
-			Eager{name, .function, Data{
-				function: value
-			}, env.scopes.scope}
-		}
-		Table {
-			Eager{name, .table, Data{
-				table: value
-			}, env.scopes.scope}
-		}
-	}
-	env.vars.data[index] = VarData{
-		eager: eager
-	}
-	env.vars.types[index] = .eager
+	index, _ := env.get(name) or { panic("undefined thunk '${name}'") }
+	env.vars[index] = Var{name, value.typeof(), value.into_data(), env.scopes.scope}
 }
