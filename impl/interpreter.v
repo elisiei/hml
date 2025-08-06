@@ -1,6 +1,6 @@
 module impl
 
-import data as _ { BinaryExpr, Bool, Environment, Expr, ExprBatch, Nil, Number, String, Value, ValueExpr, UnaryExpr }
+import data as _ { BinaryExpr, Bool, Environment, Expr, ExprBatch, Nil, Number, String, UnaryExpr, Value, ValueExpr, ParenthesesExpr }
 import parser as _ { Token, TokenType }
 import math
 
@@ -75,7 +75,7 @@ pub fn (mut i Interpreter) primitive() !Value {
 			return String{vstr[1..vstr.len - 1]}
 		}
 		else {
-			panic('invalid code path')
+			panic('invalid code path, got ${token.tag}')
 		}
 	}
 }
@@ -262,7 +262,7 @@ pub fn (mut i Interpreter) expr_single() !Expr {
 }
 
 pub fn (mut i Interpreter) expr_let() !Expr {
-	mut lhs := i.expr_primitive()!
+	mut lhs := i.expr_parentheses()!
 	for i.expect(.let) {
 		lhs_index := i.exprs.add(lhs)
 
@@ -282,12 +282,29 @@ pub fn (mut i Interpreter) expr_let() !Expr {
 			return error('expected = after identifier ${name}')
 		}
 
-		rhs := i.expr_primitive()!
+		rhs := i.expr_parentheses()!
 		rhs_index := i.exprs.add(rhs)
 		lhs = BinaryExpr{lhs_index, .equal, rhs_index}
 	}
 
 	return lhs
+}
+
+pub fn (mut i Interpreter) expr_parentheses() !Expr {
+	for i.expect(.leftparen) {
+		start := i.exprs.types.len
+
+		for !i.expect(.rightparen) {
+			expr := i.expr()!
+			i.exprs.add(expr)
+		}
+
+		end := i.exprs.types.len
+
+		return ParenthesesExpr{start, end}
+	}
+
+	return i.expr_primitive()!
 }
 
 pub fn (mut i Interpreter) expr_primitive() !Expr {
@@ -477,6 +494,21 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 		}
 		ValueExpr {
 			v := i.env.values.safe_get(expr.value)!
+			return v
+		}
+		ParenthesesExpr {
+			start, end := int(expr.start), int(expr.end)
+			eprintln('expressions: ${i.exprs.types[start..end]}')
+
+			if start == end {
+				return Nil{}
+			}
+
+			mut v := Value(Nil{})
+			for index in start .. end {
+				v = i.interpret_one(i.exprs.get(index))!
+			}
+
 			return v
 		}
 		else {

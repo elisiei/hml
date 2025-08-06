@@ -35,7 +35,8 @@ pub:
 // (a)
 pub struct ParenthesesExpr {
 pub:
-	expr ExprIndex
+	start ExprIndex
+	end   ExprIndex
 }
 
 // [a]

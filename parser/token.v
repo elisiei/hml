@@ -10,7 +10,7 @@ pub:
 }
 
 pub fn (t Token) is_parentheses() bool {
-	return t.tag in [.parentheses_left, .parentheses_right]
+	return t.tag in [.leftparen, .rightparen]
 }
 
 pub fn (t Token) is_identifier() bool {
@@ -47,8 +47,8 @@ pub enum TokenType {
 	newline
 	angle_bracket_left
 	angle_bracket_right
-	parentheses_left
-	parentheses_right
+	leftparen
+	rightparen
 	sigil
 	semicolon
 	// keywords

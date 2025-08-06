@@ -26,6 +26,9 @@ pub fn (r Repl) read(input string, tip int) ![]Token {
 
 	for !tokenizer.end_of_input() {
 		token := tokenizer.parse_all()!
+		if token.tag == .comment {
+			continue
+		}
 		tokens << token
 	}
 

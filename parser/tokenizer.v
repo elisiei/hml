@@ -93,10 +93,10 @@ pub fn (mut t Tokenizer) parse_all() !Token {
 				t.commit_frame()
 				return t.parse_comment()
 			}
-			return Token{t.tip + start_index, .parentheses_left}
+			return Token{t.tip + start_index, .leftparen}
 		}
 		c == `)` {
-			return Token{t.tip + start_index, .parentheses_right}
+			return Token{t.tip + start_index, .rightparen}
 		}
 		c == 10 { // LF
 			return Token{t.tip + start_index, .newline}
