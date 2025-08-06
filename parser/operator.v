@@ -48,6 +48,7 @@ pub const operators = {
 	'*':   Operator{Token{0, .astherisk}, .left, .binary, .multiplicative}
 	'/':   Operator{Token{0, .slash}, .left, .binary, .multiplicative}
 	'%':   Operator{Token{0, .percentage}, .left, .binary, .multiplicative}
+	'^':   Operator{Token{0, .caret}, .left, .binary, .multiplicative}
 	// Floating point arithmetic
 	'+.':  Operator{Token{0, .plusdot}, .left, .binary, .additive}
 	'-.':  Operator{Token{0, .minusdot}, .left, .binary, .additive}

@@ -1,18 +1,18 @@
 module impl
 
-import data as _ { BinaryExpr, Bool, Environment, Expr, ExprBatch, Nil, Number, String, Value, ValueExpr }
+import data as _ { BinaryExpr, Bool, Environment, Expr, ExprBatch, Nil, Number, String, Value, ValueExpr, UnaryExpr }
 import parser as _ { Token, TokenType }
+import math
 
 pub struct Interpreter {
 pub:
 	input string
 pub mut:
-	stack     []Token
-	env       &Environment
-	frame     int
-	max_pos   int
-	exprs     ExprBatch
-	acc_value Value
+	stack   []Token
+	env     &Environment
+	frame   int
+	max_pos int
+	exprs   ExprBatch
 }
 
 pub fn (i Interpreter) end_of_input() bool {
@@ -49,7 +49,7 @@ pub fn (mut i Interpreter) expect(tag TokenType) bool {
 }
 
 pub fn (mut i Interpreter) primitive() !Value {
-	token := i.next() or { return i.acc_value }
+	token := i.next() or { panic(err) }
 	mut e := Evaluator{i.input, token.start}
 
 	match token.tag {
@@ -211,11 +211,11 @@ pub fn (mut i Interpreter) expr_term() !Expr {
 			rhs := i.expr_unary()!
 			rhs_index := i.exprs.add(rhs)
 			lhs = BinaryExpr{lhs_index, .slash, rhs_index}
-		} else if i.expect(.percentage) {
+		} else if i.expect(.mod) {
 			lhs_index := i.exprs.add(lhs)
 			rhs := i.expr_unary()!
 			rhs_index := i.exprs.add(rhs)
-			lhs = BinaryExpr{lhs_index, .percentage, rhs_index}
+			lhs = BinaryExpr{lhs_index, .mod, rhs_index}
 		} else {
 			break
 		}
@@ -231,17 +231,17 @@ pub fn (mut i Interpreter) expr_unary() !Expr {
 		// unary minus
 		single := i.expr_unary()!
 		index := i.exprs.add(single)
-		return BinaryExpr{index, .minus, index}
+		return UnaryExpr{.minus, index}
 	} else if i.expect(.not) {
 		// unary not
 		single := i.expr_unary()!
 		index := i.exprs.add(single)
-		return BinaryExpr{index, .not, index}
+		return UnaryExpr{.not, index}
 	} else if i.expect(.tilde) {
 		// unary tilde
 		single := i.expr_unary()!
 		index := i.exprs.add(single)
-		return BinaryExpr{index, .tilde, index}
+		return UnaryExpr{.tilde, index}
 	}
 	return i.expr_pow()!
 }
@@ -299,8 +299,10 @@ pub fn (mut i Interpreter) expr_primitive() !Expr {
 
 @[unsafe]
 pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
-	for index, e in i.exprs.iter() {
-		eprintln('expr(${index}): ${e}')
+	$if debug {
+		for index, e in i.exprs.iter() {
+			eprintln('expr(${index}): ${e}')
+		}
 	}
 
 	match expr {
@@ -310,11 +312,161 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 				.plus {
 					left := i.interpret_one(i.exprs.get(expr.lhs))!
 					right := i.interpret_one(i.exprs.get(expr.rhs))!
-
-					// eprintln('left ${left} right ${right}')
 					if left is Number && right is Number {
 						res := left.value.int() + right.value.int()
 						return Number{res.str()}
+					}
+					assert false
+				}
+				.minus {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Number && right is Number {
+						res := left.value.int() - right.value.int()
+						return Number{res.str()}
+					}
+					assert false
+				}
+				.astherisk {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Number && right is Number {
+						res := left.value.int() * right.value.int()
+						return Number{res.str()}
+					}
+					assert false
+				}
+				.slash {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Number && right is Number {
+						res := left.value.int() / right.value.int()
+						return Number{res.str()}
+					}
+					assert false
+				}
+				.mod {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Number && right is Number {
+						res := left.value.int() % right.value.int()
+						return Number{res.str()}
+					}
+					assert false
+				}
+				.caret {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Number && right is Number {
+						a, b := Value(left).as_double(), Value(right).as_double()
+						res := math.pow(a, b)
+						return Number{res.str()}
+					}
+					assert false
+				}
+				.equalequal {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Bool && right is Bool {
+						return Bool{left.value == right.value}
+					} else if left is Number && right is Number {
+						return Bool{left.value.int() == right.value.int()}
+					} else if left is String && right is String {
+						return Bool{left.value == right.value}
+					} else if left is Nil && right is Nil {
+						return Bool{true}
+					} else {
+						return error('unsupported operation')
+					}
+				}
+				.tildeequal {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Bool && right is Bool {
+						return Bool{left.value != right.value}
+					} else if left is Number && right is Number {
+						return Bool{left.value.int() != right.value.int()}
+					} else if left is String && right is String {
+						return Bool{left.value != right.value}
+					} else if left is Nil && right is Nil {
+						return Bool{false}
+					} else {
+						return error('unsupported operation')
+					}
+				}
+				.greaterthan {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Number && right is Number {
+						return Bool{left.value.int() > right.value.int()}
+					} else {
+						return error('unsupported operation')
+					}
+				}
+				.lessthan {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Number && right is Number {
+						return Bool{left.value.int() < right.value.int()}
+					} else {
+						return error('unsupported operation')
+					}
+				}
+				.greaterthanequal {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Number && right is Number {
+						return Bool{left.value.int() >= right.value.int()}
+					} else {
+						return error('unsupported operation')
+					}
+				}
+				.lessthanequal {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Number && right is Number {
+						return Bool{left.value.int() <= right.value.int()}
+					} else {
+						return error('unsupported operation')
+					}
+				}
+				.and {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Bool && right is Bool {
+						return Bool{left.value && right.value}
+					} else {
+						return error('unsupported operation')
+					}
+				}
+				.or {
+					left := i.interpret_one(i.exprs.get(expr.lhs))!
+					right := i.interpret_one(i.exprs.get(expr.rhs))!
+					if left is Bool && right is Bool {
+						return Bool{left.value || right.value}
+					} else {
+						return error('unsupported operation')
+					}
+				}
+				else {
+					return error('unsupported operation')
+				}
+			}
+		}
+		UnaryExpr {
+			match expr.prefix {
+				.minus {
+					val := i.interpret_one(i.exprs.get(expr.conseq))!
+					if val is Number {
+						res := -val.value.int()
+						return Number{res.str()}
+					}
+					assert false
+				}
+				.not {
+					val := i.interpret_one(i.exprs.get(expr.conseq))!
+					if val is Bool {
+						return Bool{!val.value}
 					}
 					assert false
 				}
@@ -339,12 +491,13 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 pub fn (mut i Interpreter) interpret() !Value {
 	eprintln('got ${i.stack.map(it.tag)}')
 
+	mut v := Value(Nil{})
 	for !i.end_of_input() {
-		expr := i.expr()!
-		i.acc_value = i.interpret_one(expr)!
+		v = i.interpret_one(i.expr()!)!
+
 		i.env.values.clear()
 		i.exprs.clear()
 	}
 
-	return i.acc_value
+	return v
 }
