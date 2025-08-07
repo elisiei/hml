@@ -10,6 +10,14 @@ pub:
 	value EnvironmentIndex
 }
 
+// if a then b else c
+pub struct IfExpr {
+pub:
+	cond ExprIndex
+	then ExprIndex
+	else ExprIndex
+}
+
 // a + a
 pub struct BinaryExpr {
 pub:
@@ -66,6 +74,7 @@ pub:
 
 pub union ExprData {
 	value        ValueExpr
+	if           IfExpr
 	unary        UnaryExpr
 	binary       BinaryExpr
 	function     FunctionCallExpr
@@ -77,6 +86,7 @@ pub union ExprData {
 }
 
 pub type Expr = ValueExpr
+	| IfExpr
 	| UnaryExpr
 	| BinaryExpr
 	| FunctionCallExpr
@@ -93,6 +103,7 @@ pub enum Side {
 
 pub enum ExprType {
 	value
+	if
 	unary
 	binary
 	function
@@ -116,6 +127,12 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 			eb.types << .value
 			eb.exprs << ExprData{
 				value: expr
+			}
+		}
+		IfExpr {
+			eb.types << .if
+			eb.exprs << ExprData{
+				if: expr
 			}
 		}
 		UnaryExpr {
@@ -185,6 +202,7 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 	}
 	return match eb.types[frame] {
 		.value { Expr(eb.exprs[frame].value) }
+		.if { Expr(eb.exprs[frame].if) }
 		.unary { Expr(eb.exprs[frame].unary) }
 		.binary { Expr(eb.exprs[frame].binary) }
 		.function { Expr(eb.exprs[frame].function) }

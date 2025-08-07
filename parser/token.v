@@ -57,6 +57,10 @@ pub enum TokenType {
 	let
 	in
 	fun
+	if
+	then
+	else
+	end
 	// operators
 	dot
 	dotdot
@@ -87,7 +91,6 @@ pub enum TokenType {
 	greaterthanequal
 	arrow
 	tilde
-	end
 }
 
 pub fn (o TokenType) operator_length() int {

@@ -202,6 +202,15 @@ fn (mut t Tokenizer) parse_id() !Token {
 		'fun' {
 			Token{t.tip + start_index, .fun}
 		}
+		'if' {
+			Token{t.tip + start_index, .if}
+		}
+		'then' {
+			Token{t.tip + start_index, .then}
+		}
+		'else' {
+			Token{t.tip + start_index, .else}
+		}
 		else {
 			if _some := constants.keywords[s.bytestr()] {
 				return Token{t.tip + start_index, .keyword}
