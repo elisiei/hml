@@ -1,6 +1,6 @@
 module impl
 
-import data as _ { BinaryExpr, Bool, Environment, Expr, ExprBatch, LetExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
+import data as _ { IdentifierExpr, BinaryExpr, Bool, Function, Environment, Expr, ExprBatch, FunctionCallExpr, LetExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr, Var }
 import parser as _ { Token, TokenType }
 import math
 
@@ -75,16 +75,56 @@ pub fn (mut i Interpreter) primitive() !Value {
 			return String{vstr[1..vstr.len - 1]}
 		}
 		else {
-			panic('invalid code path, got ${token.tag}')
+			return error('invalid tag, got ${token.tag}')
 		}
 	}
 }
 
 pub fn (mut i Interpreter) expr() !Expr {
-	e := i.expr_let()!
+	e := i.expr_lambda()!
 	i.exprs.add(e)
 	return e
 }
+
+pub fn (mut i Interpreter) expr_lambda() !Expr {
+	for i.expect(.fun) {
+		// eprintln('got fun')
+		mut args := []string{}
+		if token := i.next() {
+			if !token.is_identifier() {
+				i.frame--
+				return i.expr_let()!
+			}
+
+			mut e := Evaluator{i.input, token.start}
+			args << e.recalc_id()!
+		}
+
+		if i.expect(.arrow) {
+			before := i.env.scopes.scope
+			i.env.scopes.push()
+			defer { i.env.scopes.set(before) }
+
+			// lambda body
+			expr := i.expr_lambda()!
+
+			fun := Function{
+				param: args[0],
+				body: expr,
+				scope: i.env.scopes.scope,
+			}
+
+			// eprintln('function: ${fun}')
+
+			return ValueExpr{i.env.values.add(fun)}
+		}
+
+		return error('expected arrow after function arguments')
+	}
+
+	return i.expr_let()
+}
+
 
 pub fn (mut i Interpreter) expr_let() !Expr {
 	if i.expect(.let) {
@@ -93,20 +133,43 @@ pub fn (mut i Interpreter) expr_let() !Expr {
 				i.frame--
 				return i.expr_or()
 			}
+
 			before := i.env.scopes.scope
-			defer {
-				i.env.scopes.set(before)
-			}
+			defer { i.env.scopes.set(before) }
 
 			mut e := Evaluator{i.input, token.start}
 			name := e.recalc_id()!
+
 			if !i.expect(.equal) {
 				return error('expected = after identifier in let statement')
 			}
-			expr := i.expr_or()!
 
+			expr := i.expr_lambda()!
+
+			// define: upper scope
 			i.env.define(name, Thunk{i.exprs.add(expr), i.env.scopes.scope})
-			return LetExpr{name, i.env.scopes.scope}
+
+			for i.expect(.doublesemicolon) {
+				return LetExpr{name, -1, i.env.scopes.scope}
+			}
+
+			if !i.expect(.in) {
+				return error("expected 'in 'after 'let' statement")
+			}
+
+			// push a new scope for the thunk
+			i.env.scopes.push()
+			defer { i.env.scopes.pop() }
+
+			// evaluate even another let_in
+			// lambda has lowest precedence
+			in_expr := i.expr_lambda()!
+
+			if !i.expect(.end) {
+				return error("expected 'end' after 'let ... in ...' statement")
+			}
+
+			return LetExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
 		}
 		return error('expected identifier after let')
 	}
@@ -273,18 +336,14 @@ pub fn (mut i Interpreter) expr_unary() !Expr {
 }
 
 pub fn (mut i Interpreter) expr_pow() !Expr {
-	mut lhs := i.expr_single()!
+	mut lhs := i.expr_parentheses()!
 	for i.expect(.caret) {
 		lhs_index := i.exprs.add(lhs)
-		rhs := i.expr_single()!
+		rhs := i.expr_parentheses()!
 		rhs_index := i.exprs.add(rhs)
 		lhs = BinaryExpr{lhs_index, .caret, rhs_index}
 	}
 	return lhs
-}
-
-pub fn (mut i Interpreter) expr_single() !Expr {
-	return i.expr_parentheses()
 }
 
 pub fn (mut i Interpreter) expr_parentheses() !Expr {
@@ -292,8 +351,7 @@ pub fn (mut i Interpreter) expr_parentheses() !Expr {
 		start := i.exprs.types.len
 
 		for !i.expect(.rightparen) {
-			expr := i.expr()!
-			i.exprs.add(expr)
+			 i.expr()!
 		}
 
 		end := i.exprs.types.len
@@ -308,21 +366,33 @@ pub fn (mut i Interpreter) expr_var() !Expr {
 	if token := i.next() {
 		if !token.is_identifier() {
 			i.frame--
+			// call primitive immediately
 			return i.expr_primitive()
 		}
+
 		mut e := Evaluator{i.input, token.start}
 		name := e.recalc_id()!
 
-		if _, mut raw := i.env.get(name) {
-			val := i.thunk_force(mut raw)!
-			// eprintln('thunk forced: ${val}')
-			return ValueExpr{i.env.values.add(val)}
+		if _, raw := i.env.get(name) {
+			var := unsafe { raw.extract_value() }
+			match var {
+				Function {
+					val := unsafe { i.interpret_one(i.expr()!)! }
+					return FunctionCallExpr{
+						fun: i.env.values.add(var),
+						value: i.env.values.add(val)
+					}
+				}
+				else {
+					return IdentifierExpr{name, i.env.scopes.scope}
+				}
+			}
 		}
 
-		return error('variable ${name} not found')
+		return IdentifierExpr{name, i.env.scopes.scope}
 	}
 
-	return i.expr_primitive()
+	panic('unreachable in ${@METHOD}')
 }
 
 pub fn (mut i Interpreter) expr_primitive() !Expr {
@@ -529,23 +599,61 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			return v
 		}
 		LetExpr {
+			before := i.env.scopes.scope
+			i.env.scopes.set(expr.scope)
+			defer { i.env.scopes.set(before) }
+
+			if expr.in != -1 {
+				return i.interpret_one(i.exprs.get(expr.in))!
+			}
+
 			_, raw := i.env.get(expr.name)!
-			var := raw.extract_value()
-			match var {
+			match raw.extract_value() {
 				Thunk {
-					return String{expr.name}
+					return i.thunk_force(mut raw)!
 				}
 				else {
-					panic('???')
+					return error('expected thunk, got ${typeof(expr).name}')
 				}
 			}
+		}
+		IdentifierExpr {
+			// eprintln('looking up identifier: ${expr.name} in scope ${i.env.scopes.scope}')
+			_, raw := i.env.get(expr.name) or {
+				return error('undefined variable "${expr.name}"')
+			}
+
+			if raw.value_type == .thunk {
+				val := i.thunk_force(mut raw)!
+				return val
+			}
+	
+			return unsafe { raw.extract_value() }
+		}
+		FunctionCallExpr {
+			fun := i.env.values.get(expr.fun) as Function
+
+			before := i.env.scopes.scope
+			i.env.scopes.set(fun.scope)
+			defer { i.env.scopes.set(before) }
+
+			// eprintln('calling function: ${fun} with param: ${fun.param} in scope ${fun.scope}')
+
+			i.env.define_eagerly(fun.param, i.env.values.get(expr.value))
+			result := i.interpret_one(fun.body)!
+			// scope := i.env.scopes.current()
+
+			// eprintln('result of function call: ${result} by means of ${fun.body} by means of ${scope.vars} * ${scope.thunks}')
+			// eprintln('${i.env.values.types}')
+
+			return result
 		}
 		else {
 			return error('unsupported expression')
 		}
 	}
 
-	panic('unreachable')
+	panic('unreachable in ${@METHOD}')
 }
 
 @[inline; unsafe]

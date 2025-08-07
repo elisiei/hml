@@ -22,6 +22,16 @@ pub fn (mut env Environment) define(name string, thunk Thunk) {
 	scope.thunks[name] = env.vars.len - 1
 }
 
+pub fn (mut env Environment) define_eagerly(name string, value Value) {
+	assert value !is Thunk, 'Use define() to define a thunk'
+	var_data := value.into_data()
+
+	env.vars << Var{name, value.typeof(), var_data, env.scopes.scope}
+
+	mut scope := env.scopes.current()
+	scope.vars[name] = env.vars.len - 1
+}
+
 pub fn (mut env Environment) delete(name string) bool {
 	mut scope := env.scopes.current()
 	if _ := scope.vars[name] {

@@ -51,9 +51,12 @@ pub enum TokenType {
 	rightparen
 	sigil
 	semicolon
+	doublesemicolon
 	// keywords
 	not
 	let
+	in
+	fun
 	// operators
 	dot
 	dotdot

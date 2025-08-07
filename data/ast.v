@@ -28,8 +28,14 @@ pub:
 // f a
 pub struct FunctionCallExpr {
 pub:
-	fun  EnvironmentIndex
-	expr ExprIndex
+	fun   ValueIndex
+	value ValueIndex
+}
+
+pub struct IdentifierExpr {
+pub:
+	name  string
+	scope ScopeIndex
 }
 
 // (a)
@@ -54,6 +60,7 @@ pub:
 pub struct LetExpr {
 pub:
 	name  string
+	in  ExprIndex
 	scope ScopeIndex
 }
 
@@ -62,16 +69,18 @@ pub union ExprData {
 	unary        UnaryExpr
 	binary       BinaryExpr
 	function     FunctionCallExpr
+	identifier   IdentifierExpr
 	parentheses  ParenthesesExpr
 	brackets     BracketsExpr
 	curly_braces CurlyBracesExpr
-	let LetExpr
+	let          LetExpr
 }
 
 pub type Expr = ValueExpr
 	| UnaryExpr
 	| BinaryExpr
 	| FunctionCallExpr
+	| IdentifierExpr
 	| ParenthesesExpr
 	| BracketsExpr
 	| CurlyBracesExpr
@@ -87,6 +96,7 @@ pub enum ExprType {
 	unary
 	binary
 	function
+	identifier
 	parentheses
 	brackets
 	curly_braces
@@ -124,6 +134,12 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 			eb.types << .function
 			eb.exprs << ExprData{
 				function: expr
+			}
+		}
+		IdentifierExpr {
+			eb.types << .identifier
+			eb.exprs << ExprData{
+				identifier: expr
 			}
 		}
 		ParenthesesExpr {
@@ -172,6 +188,7 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.unary { Expr(eb.exprs[frame].unary) }
 		.binary { Expr(eb.exprs[frame].binary) }
 		.function { Expr(eb.exprs[frame].function) }
+		.identifier { Expr(eb.exprs[frame].identifier) }
 		.parentheses { Expr(eb.exprs[frame].parentheses) }
 		.brackets { Expr(eb.exprs[frame].brackets) }
 		.curly_braces { Expr(eb.exprs[frame].curly_braces) }

@@ -63,6 +63,10 @@ pub fn (mut t Tokenizer) parse_all() !Token {
 			return t.parse_id()
 		}
 		c == `;` {
+			if t.term(`;`) {
+				// this is ;; to end 'let' stetements
+				return Token{t.tip + start_index, .doublesemicolon}
+			}
 			return Token{t.tip + start_index, .semicolon}
 		}
 		c == `:` {
@@ -191,6 +195,12 @@ fn (mut t Tokenizer) parse_id() !Token {
 		}
 		'mod' {
 			Token{t.tip + start_index, .mod}
+		}
+		'in' {
+			Token{t.tip + start_index, .in}
+		}
+		'fun' {
+			Token{t.tip + start_index, .fun}
 		}
 		else {
 			if _some := constants.keywords[s.bytestr()] {
