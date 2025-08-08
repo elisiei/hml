@@ -156,7 +156,7 @@ pub fn (v Value) as_string() string {
 }
 
 @[inline]
-pub fn (v Value) typeof() Type {
+pub fn (v Value) typeof() ValueType {
 	match v {
 		Thunk {
 			panic('Cannot get type of thunk directly')
@@ -182,47 +182,47 @@ pub fn (v Value) typeof() Type {
 	}
 }
 
-pub fn (v Value) into_data() Data {
+pub fn (v Value) into_data() ValueData {
 	match v {
 		Thunk {
-			return Data{
+			return ValueData{
 				thunk: v
 			}
 		}
 		Nil {
-			return Data{
+			return ValueData{
 				nil: v
 			}
 		}
 		Number {
-			return Data{
+			return ValueData{
 				number: v
 			}
 		}
 		Bool {
-			return Data{
+			return ValueData{
 				bool: v
 			}
 		}
 		String {
-			return Data{
+			return ValueData{
 				string: v
 			}
 		}
 		Function {
-			return Data{
+			return ValueData{
 				function: v
 			}
 		}
 		Table {
-			return Data{
+			return ValueData{
 				table: v
 			}
 		}
 	}
 }
 
-pub enum Type as u8 {
+pub enum ValueType as u8 {
 	thunk
 	string
 	number
@@ -232,7 +232,7 @@ pub enum Type as u8 {
 	table
 }
 
-pub union Data {
+pub union ValueData {
 pub:
 	thunk    Thunk
 	string   String
@@ -245,8 +245,8 @@ pub:
 
 pub struct ValueBatch {
 pub mut:
-	values []Data
-	types  []Type
+	values []ValueData
+	types  []ValueType
 }
 
 pub fn (mut vb ValueBatch) clear() {
@@ -259,43 +259,43 @@ pub fn (mut vb ValueBatch) add(v Value) ValueIndex {
 	match v {
 		Thunk {
 			vb.types << .thunk
-			vb.values << Data{
+			vb.values << ValueData{
 				thunk: v
 			}
 		}
 		Nil {
 			vb.types << .nil
-			vb.values << Data{
+			vb.values << ValueData{
 				nil: v
 			}
 		}
 		Number {
 			vb.types << .number
-			vb.values << Data{
+			vb.values << ValueData{
 				number: v
 			}
 		}
 		Bool {
 			vb.types << .bool
-			vb.values << Data{
+			vb.values << ValueData{
 				bool: v
 			}
 		}
 		String {
 			vb.types << .bool
-			vb.values << Data{
+			vb.values << ValueData{
 				string: v
 			}
 		}
 		Function {
 			vb.types << .function
-			vb.values << Data{
+			vb.values << ValueData{
 				function: v
 			}
 		}
 		Table {
 			vb.types << .table
-			vb.values << Data{
+			vb.values << ValueData{
 				table: v
 			}
 		}
@@ -333,7 +333,7 @@ pub fn (vb ValueBatch) safe_get(index ValueIndex) !Value {
 }
 
 @[inline; unsafe]
-pub fn (d Data) into_value(t Type) Value {
+pub fn (d ValueData) into_value(t ValueType) Value {
 	return match t {
 		.thunk { d.thunk }
 		.nil { d.nil }

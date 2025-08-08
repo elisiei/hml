@@ -5,8 +5,8 @@ import parser as _
 pub struct Var {
 pub:
 	name       string
-	value_type Type
-	value_data Data
+	value_type ValueType
+	value_data ValueData
 pub mut:
 	scope ScopeIndex
 }

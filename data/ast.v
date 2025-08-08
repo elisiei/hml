@@ -41,6 +41,13 @@ pub:
 	value ExprIndex
 }
 
+// fun a -> b
+pub struct LambdaExpr {
+pub:
+	param string
+	body  ExprIndex
+}
+
 pub struct IdentifierExpr {
 pub:
 	name  string
@@ -85,6 +92,7 @@ pub union ExprData {
 	unary        UnaryExpr
 	binary       BinaryExpr
 	function     FunctionCallExpr
+	lambda       LambdaExpr
 	identifier   IdentifierExpr
 	parentheses  ParenthesesExpr
 	brackets     BracketsExpr
@@ -98,6 +106,7 @@ pub type Expr = ValueExpr
 	| UnaryExpr
 	| BinaryExpr
 	| FunctionCallExpr
+	| LambdaExpr
 	| IdentifierExpr
 	| ParenthesesExpr
 	| BracketsExpr
@@ -116,6 +125,7 @@ pub enum ExprType {
 	unary
 	binary
 	function
+	lambda
 	identifier
 	parentheses
 	brackets
@@ -161,6 +171,12 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 			eb.types << .function
 			eb.exprs << ExprData{
 				function: expr
+			}
+		}
+		LambdaExpr {
+			eb.types << .lambda
+			eb.exprs << ExprData{
+				lambda: expr
 			}
 		}
 		IdentifierExpr {
@@ -222,6 +238,7 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.unary { Expr(eb.exprs[frame].unary) }
 		.binary { Expr(eb.exprs[frame].binary) }
 		.function { Expr(eb.exprs[frame].function) }
+		.lambda { Expr(eb.exprs[frame].lambda) }
 		.identifier { Expr(eb.exprs[frame].identifier) }
 		.parentheses { Expr(eb.exprs[frame].parentheses) }
 		.brackets { Expr(eb.exprs[frame].brackets) }

@@ -12,7 +12,7 @@ pub mut:
 }
 
 pub fn (mut env Environment) define(name string, thunk Thunk) {
-	var_data := Data{
+	var_data := ValueData{
 		thunk: thunk
 	}
 
