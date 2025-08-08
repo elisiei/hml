@@ -1,7 +1,7 @@
 module impl
 
 import math
-import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
+import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetRecExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
 
 pub fn (mut i Interpreter) primitive() !Value {
 	token := i.next() or { return error('end of input in ${@METHOD}') }
@@ -217,7 +217,7 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 
 			return i.interpret_one(i.exprs.get(expr.expr))!
 		}
-		LetExpr {
+		LetExpr, LetRecExpr {
 			before := i.env.scopes.scope
 			i.env.scopes.set(expr.scope)
 			defer { i.env.scopes.set(before) }
@@ -229,7 +229,14 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			_, raw := i.env.get(expr.name)!
 			match raw.extract_value() {
 				Thunk {
-					return i.thunk_force(mut raw)!
+					val := i.thunk_force(mut raw)!
+
+					if val is Function && expr !is LetRecExpr {
+						i.env.scopes.set(val.scope)
+						i.env.define_eagerly(expr.name, Nil{})
+					}
+
+					return val
 				}
 				else {
 					return error('expected thunk, got ${typeof(expr).name}')
@@ -255,7 +262,6 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			defer { i.env.scopes.set(before) }
 
 			i.env.define_eagerly(fun.param, i.interpret_one(i.exprs.get(expr.value))!)
-			i.env.define_eagerly(expr.name, i.interpret_one(i.exprs.get(expr.value))!)
 
 			return i.interpret_one(fun.body)!
 		}
@@ -279,8 +285,6 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 
 @[inline; unsafe]
 pub fn (mut i Interpreter) interpret() !Value {
-	// eprintln('got ${i.stack.map(it.tag)}')
-
 	mut v := Value(Nil{})
 	for !i.end_of_input() {
 		v = i.interpret_one(i.expr()!)!
