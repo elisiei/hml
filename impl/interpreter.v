@@ -1,6 +1,6 @@
 module impl
 
-import data as _ { IfExpr, BinaryExpr, Environment, Expr, ExprBatch, Function, FunctionCallExpr, IdentifierExpr, LetExpr, ParenthesesExpr, Thunk, UnaryExpr, ValueExpr }
+import data as _ { BinaryExpr, Environment, Expr, ExprBatch, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetRecExpr, ParenthesesExpr, Thunk, UnaryExpr, ValueExpr }
 import parser as _ { Token, TokenType }
 
 pub struct Interpreter {
@@ -47,106 +47,86 @@ pub fn (mut i Interpreter) expect(tag TokenType) bool {
 	return false
 }
 
+pub fn (mut i Interpreter) expect_literal() bool {
+	if token := i.next() {
+		if token.is_literal() {
+			return true
+		}
+		i.frame--
+	}
+	return false
+}
+
+pub fn (mut i Interpreter) expect_identifier() ?string {
+	if token := i.next() {
+		if token.is_identifier() {
+			mut e := Evaluator{i.input, token.start}
+			return e.recalc_id() or { return none }
+		}
+		i.frame--
+	}
+	return none
+}
+
+pub fn (i &Interpreter) peek() Token {
+	return if i.frame < i.stack.len { i.stack[i.frame] } else { Token{0, .eof} }
+}
+
 pub fn (mut i Interpreter) expr() !Expr {
-	e := i.expr_lambda()!
+	e := i.expr_let()!
 	i.exprs.add(e)
 	return e
 }
 
-pub fn (mut i Interpreter) expr_lambda() !Expr {
-	for i.expect(.fun) {
-		// eprintln('got fun')
-		mut args := []string{}
-		if token := i.next() {
-			if !token.is_identifier() {
-				i.frame--
-				return i.expr_let()!
-			}
-
-			mut e := Evaluator{i.input, token.start}
-			args << e.recalc_id()!
-		}
-
-		if i.expect(.arrow) {
-			// this should go in behaviour.v but it is here just so performance is better
-			before := i.env.scopes.scope
-			i.env.scopes.push()
-			defer { i.env.scopes.set(before) }
-
-			// lambda body
-			expr := i.expr_lambda()!
-
-			fun := Function{
-				param: args[0]
-				body:  expr
-				scope: i.env.scopes.scope
-			}
-
-			// eprintln('function: ${fun}')
-
-			return ValueExpr{i.env.values.add(fun)}
-		}
-
-		return error('expected arrow after function arguments')
+pub fn (mut i Interpreter) expr_let() !Expr {
+	if !i.expect(.let) {
+		return i.expr_ifthenelse()!
 	}
 
-	return i.expr_let()
-}
+	is_recursive := i.expect(.rec)
 
-pub fn (mut i Interpreter) expr_let() !Expr {
-	if i.expect(.let) {
-		if token := i.next() {
-			if !token.is_identifier() {
-				i.frame--
-				return i.expr_ifthenelse()
+	if name := i.expect_identifier() {
+		// this should go in behaviour.v but it is here just so performance is better
+		before := i.env.scopes.scope
+		defer { i.env.scopes.set(before) }
+
+		if !i.expect(.equal) {
+			return error('expected = after identifier in let statement')
+		}
+
+		mut expr := i.expr_let()!
+		i.env.define(name, Thunk{i.exprs.add(expr), i.env.scopes.scope})
+
+		if i.expect(.doublesemicolon) {
+			if is_recursive {
+				return LetRecExpr{name, -1, i.env.scopes.scope}
 			}
+			return LetExpr{name, -1, i.env.scopes.scope}
+		}
 
-			// this should go in behaviour.v but it is here just so performance is better
-			before := i.env.scopes.scope
-			defer { i.env.scopes.set(before) }
-
-			mut e := Evaluator{i.input, token.start}
-			name := e.recalc_id()!
-
-			if !i.expect(.equal) {
-				return error('expected = after identifier in let statement')
-			}
-
-			expr := i.expr_lambda()!
-
-			// define: upper scope
-			i.env.define(name, Thunk{i.exprs.add(expr), i.env.scopes.scope})
-
-			for i.expect(.doublesemicolon) {
-				return LetExpr{name, -1, i.env.scopes.scope}
-			}
-
-			if !i.expect(.in) {
-				return error("expected 'in 'after 'let' statement")
-			}
-
-			// push a new scope for the thunk
+		if i.expect(.in) {
 			i.env.scopes.push()
 			defer { i.env.scopes.pop() }
 
-			// evaluate even another let_in
-			// lambda has lowest precedence
-			in_expr := i.expr_lambda()!
+			in_expr := i.expr_let()!
 
 			if !i.expect(.end) {
 				return error("expected 'end' after 'let ... in ...' statement")
 			}
 
+			if is_recursive {
+				return LetRecExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
+			}
 			return LetExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
 		}
-		return error('expected identifier after let')
 	}
-	return i.expr_ifthenelse()
+
+	panic('expected identifier after let in ${@METHOD}')
 }
 
 pub fn (mut i Interpreter) expr_ifthenelse() !Expr {
 	for i.expect(.if) {
-		cond := i.exprs.add(i.expr_or()!)
+		cond := i.exprs.add(i.expr_lambda()!)
 
 		if !i.expect(.then) {
 			return error('expected then after if condition')
@@ -162,6 +142,35 @@ pub fn (mut i Interpreter) expr_ifthenelse() !Expr {
 		else_branch := i.exprs.add(i.expr_lambda()!)
 
 		return IfExpr{cond, then_branch, else_branch}
+	}
+
+	return i.expr_lambda()
+}
+
+pub fn (mut i Interpreter) expr_lambda() !Expr {
+	for i.expect(.fun) {
+		param := i.expect_identifier() or {
+			return error("expected identifier after 'fun' keyword")
+		}
+
+		if i.expect(.arrow) {
+			// this should go in behaviour.v but it is here just so performance is better
+			before := i.env.scopes.scope
+			i.env.scopes.push()
+			defer { i.env.scopes.set(before) }
+
+			fun := Function{
+				param: param
+				body:  i.expr_let() or {
+					return error('expected function body after arrow, instead errore\'d: ${err}')
+				}
+				scope: i.env.scopes.scope
+			}
+
+			return ValueExpr{i.env.values.add(fun)}
+		}
+
+		return error('expected arrow after function arguments')
 	}
 
 	return i.expr_or()
@@ -279,26 +288,37 @@ pub fn (mut i Interpreter) expr_sum() !Expr {
 }
 
 pub fn (mut i Interpreter) expr_term() !Expr {
-	mut lhs := i.expr_unary()!
+	mut lhs := i.expr_pow()!
 	for {
 		if i.expect(.astherisk) {
 			lhs_index := i.exprs.add(lhs)
-			rhs := i.expr_unary()!
+			rhs := i.expr_pow()!
 			rhs_index := i.exprs.add(rhs)
 			lhs = BinaryExpr{lhs_index, .astherisk, rhs_index}
 		} else if i.expect(.slash) {
 			lhs_index := i.exprs.add(lhs)
-			rhs := i.expr_unary()!
+			rhs := i.expr_pow()!
 			rhs_index := i.exprs.add(rhs)
 			lhs = BinaryExpr{lhs_index, .slash, rhs_index}
 		} else if i.expect(.mod) {
 			lhs_index := i.exprs.add(lhs)
-			rhs := i.expr_unary()!
+			rhs := i.expr_pow()!
 			rhs_index := i.exprs.add(rhs)
 			lhs = BinaryExpr{lhs_index, .mod, rhs_index}
 		} else {
 			break
 		}
+	}
+	return lhs
+}
+
+pub fn (mut i Interpreter) expr_pow() !Expr {
+	mut lhs := i.expr_unary()!
+	for i.expect(.caret) {
+		lhs_index := i.exprs.add(lhs)
+		rhs := i.expr_unary()!
+		rhs_index := i.exprs.add(rhs)
+		lhs = BinaryExpr{lhs_index, .caret, rhs_index}
 	}
 	return lhs
 }
@@ -323,68 +343,51 @@ pub fn (mut i Interpreter) expr_unary() !Expr {
 		index := i.exprs.add(single)
 		return UnaryExpr{.tilde, index}
 	}
-	return i.expr_pow()!
+	return i.expr_call()!
 }
 
-pub fn (mut i Interpreter) expr_pow() !Expr {
-	mut lhs := i.expr_parentheses()!
-	for i.expect(.caret) {
-		lhs_index := i.exprs.add(lhs)
-		rhs := i.expr_parentheses()!
-		rhs_index := i.exprs.add(rhs)
-		lhs = BinaryExpr{lhs_index, .caret, rhs_index}
+pub fn (mut i Interpreter) expr_call() !Expr {
+	mut lhs := i.expr_atom()!
+
+	for {
+		rhs := i.expr_atom() or { break }
+		// precedence, if it fails it means we break from the loop
+		unsafe {
+			lhs = FunctionCallExpr{
+				fun:   i.exprs.add(lhs)
+				value: i.exprs.add(rhs)
+			}
+		}
 	}
+
 	return lhs
 }
 
-pub fn (mut i Interpreter) expr_parentheses() !Expr {
-	for i.expect(.leftparen) {
-		start := i.exprs.types.len
-
-		for !i.expect(.rightparen) {
-			i.expr()!
+pub fn (mut i Interpreter) expr_atom() !Expr {
+	if i.expect(.leftparen) {
+		expr := i.expr_let() or {
+			if i.expect(.rightparen) {
+				return ParenthesesExpr{-1}
+			}
+			return error('expected expression after left parenthesis at ${i.stack[i.frame - 1].start}')
 		}
 
-		end := i.exprs.types.len
+		if i.expect(.rightparen) {
+			return ParenthesesExpr{i.exprs.add(expr)}
+		}
 
-		return ParenthesesExpr{start, end}
+		return error('unclosed parenthesis at ${i.stack[i.frame - 1].start}')
 	}
 
-	return i.expr_var()!
-}
-
-pub fn (mut i Interpreter) expr_var() !Expr {
-	if token := i.next() {
-		if !token.is_identifier() {
-			i.frame--
-			// call primitive immediately
-			return i.expr_primitive()
-		}
-
-		mut e := Evaluator{i.input, token.start}
-		name := e.recalc_id()!
-
-		// this should go in behaviour.v but it is here just so performance is better
-		if _, raw := i.env.get(name) {
-			var := unsafe { raw.extract_value() }
-			match var {
-				Function {
-					val := unsafe { i.interpret_one(i.expr()!)! }
-					return FunctionCallExpr{
-						fun:   i.env.values.add(var)
-						value: i.env.values.add(val)
-					}
-				}
-				else {
-					return IdentifierExpr{name, i.env.scopes.scope}
-				}
-			}
-		}
-
+	if name := i.expect_identifier() {
 		return IdentifierExpr{name, i.env.scopes.scope}
 	}
 
-	panic('unreachable in ${@METHOD}')
+	if i.peek().is_literal() {
+		return i.expr_primitive()!
+	}
+
+	return error('end of input while parsing expression, expected identifier or primitive, got ${i.peek()}')
 }
 
 pub fn (mut i Interpreter) expr_primitive() !Expr {

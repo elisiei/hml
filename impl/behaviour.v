@@ -1,10 +1,10 @@
 module impl
 
 import math
-import data as _ { BinaryExpr, IfExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, LetExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
+import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
 
 pub fn (mut i Interpreter) primitive() !Value {
-	token := i.next() or { panic(err) }
+	token := i.next() or { return error('end of input in ${@METHOD}') }
 	mut e := Evaluator{i.input, token.start}
 
 	match token.tag {
@@ -54,7 +54,6 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 						res := left.value.int() + right.value.int()
 						return Number{res.str()}
 					}
-					assert false
 				}
 				.minus {
 					left := i.interpret_one(i.exprs.get(expr.lhs))!
@@ -63,7 +62,6 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 						res := left.value.int() - right.value.int()
 						return Number{res.str()}
 					}
-					assert false
 				}
 				.astherisk {
 					left := i.interpret_one(i.exprs.get(expr.lhs))!
@@ -72,7 +70,6 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 						res := left.value.int() * right.value.int()
 						return Number{res.str()}
 					}
-					assert false
 				}
 				.slash {
 					left := i.interpret_one(i.exprs.get(expr.lhs))!
@@ -81,7 +78,6 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 						res := left.value.int() / right.value.int()
 						return Number{res.str()}
 					}
-					assert false
 				}
 				.mod {
 					left := i.interpret_one(i.exprs.get(expr.lhs))!
@@ -90,17 +86,14 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 						res := left.value.int() % right.value.int()
 						return Number{res.str()}
 					}
-					assert false
 				}
 				.caret {
 					left := i.interpret_one(i.exprs.get(expr.lhs))!
 					right := i.interpret_one(i.exprs.get(expr.rhs))!
 					if left is Number && right is Number {
 						a, b := Value(left).as_double(), Value(right).as_double()
-						res := math.pow(a, b)
-						return Number{res.str()}
+						return Number{math.pow(a, b).str()}
 					}
-					assert false
 				}
 				.equalequal {
 					left := i.interpret_one(i.exprs.get(expr.lhs))!
@@ -218,18 +211,11 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			return v
 		}
 		ParenthesesExpr {
-			start, end := int(expr.start), int(expr.end)
-
-			if start == end {
+			if expr.expr < 0 {
 				return Nil{}
 			}
 
-			mut v := Value(Nil{})
-			for index in start .. end {
-				v = i.interpret_one(i.exprs.get(index))!
-			}
-
-			return v
+			return i.interpret_one(i.exprs.get(expr.expr))!
 		}
 		LetExpr {
 			before := i.env.scopes.scope
@@ -262,25 +248,20 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			return unsafe { raw.extract_value() }
 		}
 		FunctionCallExpr {
-			fun := i.env.values.get(expr.fun) as Function
+			fun := i.interpret_one(i.exprs.get(expr.fun))! as Function
 
 			before := i.env.scopes.scope
 			i.env.scopes.set(fun.scope)
 			defer { i.env.scopes.set(before) }
 
-			// eprintln('calling function: ${fun} with param: ${fun.param} in scope ${fun.scope}')
+			i.env.define_eagerly(fun.param, i.interpret_one(i.exprs.get(expr.value))!)
+			i.env.define_eagerly(expr.name, i.interpret_one(i.exprs.get(expr.value))!)
 
-			i.env.define_eagerly(fun.param, i.env.values.get(expr.value))
-			result := i.interpret_one(fun.body)!
-			// scope := i.env.scopes.current()
-
-			// eprintln('result of function call: ${result} by means of ${fun.body} by means of ${scope.vars} * ${scope.thunks}')
-			// eprintln('${i.env.values.types}')
-
-			return result
+			return i.interpret_one(fun.body)!
 		}
 		IfExpr {
 			cond := i.interpret_one(i.exprs.get(expr.cond))! as Bool
+			// eprintln('if condition: ${cond.value} type is ${(i.exprs.get(expr.cond) as BinaryExpr).infix_op}')
 
 			if cond.value {
 				return i.interpret_one(i.exprs.get(expr.then))
@@ -293,7 +274,7 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 		}
 	}
 
-	panic('unreachable in ${@METHOD}')
+	panic('unreachable in ${@METHOD} Expr was ${expr.type_name()}')
 }
 
 @[inline; unsafe]

@@ -193,6 +193,9 @@ fn (mut t Tokenizer) parse_id() !Token {
 		'let' {
 			Token{t.tip + start_index, .let}
 		}
+		'rec' {
+			Token{t.tip + start_index, .rec}
+		}
 		'mod' {
 			Token{t.tip + start_index, .mod}
 		}

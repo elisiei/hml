@@ -36,8 +36,9 @@ pub:
 // f a
 pub struct FunctionCallExpr {
 pub:
-	fun   ValueIndex
-	value ValueIndex
+	name  string
+	fun   ExprIndex
+	value ExprIndex
 }
 
 pub struct IdentifierExpr {
@@ -49,8 +50,7 @@ pub:
 // (a)
 pub struct ParenthesesExpr {
 pub:
-	start ExprIndex
-	end   ExprIndex
+	expr ExprIndex
 }
 
 // [a]
@@ -72,6 +72,13 @@ pub:
 	scope ScopeIndex
 }
 
+pub struct LetRecExpr {
+pub:
+	name string
+	in ExprIndex
+	scope ScopeIndex
+}
+
 pub union ExprData {
 	value        ValueExpr
 	if           IfExpr
@@ -83,6 +90,7 @@ pub union ExprData {
 	brackets     BracketsExpr
 	curly_braces CurlyBracesExpr
 	let          LetExpr
+	letrec       LetRecExpr
 }
 
 pub type Expr = ValueExpr
@@ -95,6 +103,7 @@ pub type Expr = ValueExpr
 	| BracketsExpr
 	| CurlyBracesExpr
 	| LetExpr
+	| LetRecExpr
 
 pub enum Side {
 	left
@@ -112,6 +121,7 @@ pub enum ExprType {
 	brackets
 	curly_braces
 	let
+	letrec
 }
 
 pub struct ExprBatch {
@@ -183,6 +193,12 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 				let: expr
 			}
 		}
+		LetRecExpr {
+			eb.types << .letrec
+			eb.exprs << ExprData{
+				letrec: expr
+			}
+		}
 	}
 
 	return eb.types.len - 1
@@ -211,6 +227,7 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.brackets { Expr(eb.exprs[frame].brackets) }
 		.curly_braces { Expr(eb.exprs[frame].curly_braces) }
 		.let { Expr(eb.exprs[frame].let) }
+		.letrec { Expr(eb.exprs[frame].letrec) }
 	}
 }
 

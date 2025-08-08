@@ -13,6 +13,10 @@ pub fn (t Token) is_parentheses() bool {
 	return t.tag in [.leftparen, .rightparen]
 }
 
+pub fn (t Token) is_literal() bool {
+	return t.tag in [.nil, .string, .number, .decimal, .true, .false]
+}
+
 pub fn (t Token) is_identifier() bool {
 	return t.tag == .identifier
 }
@@ -55,6 +59,7 @@ pub enum TokenType {
 	// keywords
 	not
 	let
+	rec
 	in
 	fun
 	if
