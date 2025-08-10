@@ -137,7 +137,7 @@ pub union ExprData {
 	letlambda    LetLambdaExpr
 	letreclambda LetRecLambdaExpr
 	type 			   TypeExpr
-	match 			 MatchExpr
+	match_ 			 MatchExpr
 	arrow        ArrowExpr
 }
 
@@ -173,7 +173,7 @@ pub enum ExprType {
 	letlambda
 	letreclambda
 	type
-	match
+	match_
 	arrow
 }
 
@@ -271,9 +271,9 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 			}
 		}
 		MatchExpr {
-			eb.types << .match
+			eb.types << .match_
 			eb.exprs << ExprData{
-				match: expr
+				match_: expr
 			}
 		}
 		ArrowExpr {
@@ -314,7 +314,7 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.letlambda { Expr(eb.exprs[frame].letlambda) }
 		.letreclambda { Expr(eb.exprs[frame].letreclambda) }
 		.type { Expr(eb.exprs[frame].type) }
-		.match { Expr(eb.exprs[frame].match) }
+		.match_ { Expr(eb.exprs[frame].match_) }
 		.arrow { Expr(eb.exprs[frame].arrow) }
 	}
 }

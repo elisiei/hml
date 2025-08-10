@@ -263,17 +263,27 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			return val
 		}
 		FunctionCallExpr {
-			fun := i.interpret_one(i.exprs.get(expr.fun))! as Function
+			mut fun := i.interpret_one(i.exprs.get(expr.fun))!
+			mut app := i.interpret_one(i.exprs.get(expr.value))!
 
 			before := i.env.scopes.scope
-			// partial application intermid scope
-			// yes we must create a new scope for every call
-			// otherwise, we would pollute the shit out of the function
-			i.env.scopes.push()
 			defer { i.env.scopes.set(before) }
 
-			i.env.define_eagerly(fun.param, i.interpret_one(i.exprs.get(expr.value))!)
-			return i.interpret_one(fun.body)!
+			mut times := 0
+			for mut fun is Function {
+				i.env.scopes.push()
+				i.env.define_eagerly(fun.param, app)
+
+				fun = i.interpret_one(fun.body)!
+				app = i.interpret_one(i.expr() or { break })!
+				times++
+			}
+
+			for _ in 0 .. times {
+				i.env.scopes.pop()
+			}
+
+			return fun
 		}
 		IfExpr {
 			cond := i.interpret_one(i.exprs.get(expr.cond))! as Bool

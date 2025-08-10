@@ -109,10 +109,8 @@ pub fn (mut i Interpreter) expr_let() !Expr {
 		if params.len > 0 {
 			// read expr_lambda for more info ig
 			i.env.scopes.push()
-
 			fun := i.splat(params, i.expr_let()!)
 			expr = ValueExpr{i.env.values.add(fun)}
-
 			i.env.scopes.set(before)
 		} else {
 			expr = i.expr_let()!
