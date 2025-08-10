@@ -192,14 +192,12 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 						res := -val.value.int()
 						return Number{res.str()}
 					}
-					assert false
 				}
 				.not {
 					val := i.interpret_one(i.exprs.get(expr.conseq))!
 					if val is Bool {
 						return Bool{!val.value}
 					}
-					assert false
 				}
 				else {
 					return error('unsupported operation')
@@ -258,22 +256,20 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 				return val
 			}
 
-			return unsafe { raw.extract_value() }
+			val := raw.extract_value()
+			return val
 		}
 		FunctionCallExpr {
 			fun := i.interpret_one(i.exprs.get(expr.fun))! as Function
 
-			before := i.env.scopes.scope
-			i.env.scopes.set(fun.scope)
-			defer { i.env.scopes.set(before) }
+			i.env.scopes.push()
+			defer { i.env.scopes.pop() }
 
 			i.env.define_eagerly(fun.param, i.interpret_one(i.exprs.get(expr.value))!)
-
 			return i.interpret_one(fun.body)!
 		}
 		IfExpr {
 			cond := i.interpret_one(i.exprs.get(expr.cond))! as Bool
-			// eprintln('if condition: ${cond.value} type is ${(i.exprs.get(expr.cond) as BinaryExpr).infix_op}')
 
 			if cond.value {
 				return i.interpret_one(i.exprs.get(expr.then))

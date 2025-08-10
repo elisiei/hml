@@ -119,20 +119,20 @@ pub fn (mut i Interpreter) expr_let() !Expr {
 
 pub fn (mut i Interpreter) expr_ifthenelse() !Expr {
 	for i.expect(.if) {
-		cond := i.exprs.add(i.expr_lambda()!)
+		cond := i.exprs.add(i.expr_let()!)
 
 		if !i.expect(.then) {
 			return error('expected then after if condition')
 		}
 
 		// highest precedence is lambda
-		then_branch := i.exprs.add(i.expr_lambda()!)
+		then_branch := i.exprs.add(i.expr_let()!)
 
 		if !i.expect(.else) {
 			return error('expected else after then branch')
 		}
 
-		else_branch := i.exprs.add(i.expr_lambda()!)
+		else_branch := i.exprs.add(i.expr_let()!)
 
 		return IfExpr{cond, then_branch, else_branch}
 	}
@@ -142,28 +142,38 @@ pub fn (mut i Interpreter) expr_ifthenelse() !Expr {
 
 pub fn (mut i Interpreter) expr_lambda() !Expr {
 	for i.expect(.fun) {
-		param := i.expect_identifier() or {
+		mut params := []string{}
+
+		params << i.expect_identifier() or {
 			return error("expected identifier after 'fun' keyword")
 		}
 
-		if i.expect(.arrow) {
-			// this should go in behaviour.v but it is here just so performance is better
-			before := i.env.scopes.scope
-			i.env.scopes.push()
-			defer { i.env.scopes.set(before) }
-
-			fun := Function{
-				param: param
-				body:  i.expr_let() or {
-					return error('expected function body after arrow, instead errore\'d: ${err}')
-				}
-				scope: i.env.scopes.scope
+		for {
+			if i.expect(.arrow) {
+				break
 			}
 
-			return ValueExpr{i.env.values.add(fun)}
+			param := i.expect_identifier() or {
+				return error("expected identifier after 'fun' keyword")
+			}
+
+			params << param
 		}
 
-		return error('expected arrow after function arguments')
+		// this should go in behaviour.v but it is here just so performance is better
+		before := i.env.scopes.scope
+		i.env.scopes.push()
+		defer { i.env.scopes.set(before) }
+
+		fun := Function{
+			param: params[0]
+			body:  i.expr_let() or {
+				return error('expected function body after arrow, instead errore\'d: ${err}')
+			}
+			scope: i.env.scopes.scope
+		}
+
+		return ValueExpr{i.env.values.add(fun)}
 	}
 
 	return i.expr_or()

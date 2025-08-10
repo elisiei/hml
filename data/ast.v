@@ -108,8 +108,8 @@ pub:
 // a -> b
 pub struct ArrowExpr {
 pub:
-	left  ExprIndex
-	right ExprIndex
+	lhs ExprIndex
+	rhs ExprIndex
 }
 
 // Represents the data for an expression, allowing for different types of expressions to be stored in a single union.
@@ -317,24 +317,77 @@ pub fn (eb ExprBatch) safe_get(frame ExprIndex) !Expr {
 
 pub fn (eb ExprBatch) iter() Iterator {
 	return Iterator{
-		batch: eb
+		exprs: eb
 		index: 0
 	}
 }
 
 pub struct Iterator {
-	batch ExprBatch
+	exprs ExprBatch
 pub mut:
 	index int
 }
 
 pub fn (mut it Iterator) next() ?Expr {
-	if it.index >= it.batch.exprs.len {
+	if it.index >= it.exprs.exprs.len {
 		return none
 	}
-	e := unsafe {it.batch.get(it.index)}
+	e := unsafe {it.exprs.get(it.index)}
 	it.index++
 	return e
 }
 
-
+@[unsafe]
+pub fn (expr Expr) as_string(env Environment, exprs ExprBatch) string {
+	return match expr {
+		ValueExpr {
+			'ValueExpr(value=${exprs.get(expr.value).as_string(env, exprs)})'
+		}
+		IfExpr {
+			'IfExpr(cond=${exprs.get(expr.cond).as_string(env, exprs)}, then=${exprs.get(expr.then).as_string(env, exprs)}, else=${exprs.get(expr.else).as_string(env, exprs)})'
+		}
+		UnaryExpr {
+			'UnaryExpr(prefix=${expr.prefix}, conseq=${exprs.get(expr.conseq).as_string(env, exprs)})'
+		}
+		BinaryExpr {
+			'BinaryExpr(lhs=${exprs.get(expr.lhs).as_string(env, exprs)}, infix_op=${expr.infix_op}, rhs=${exprs.get(expr.rhs).as_string(env, exprs)})'
+		}
+		FunctionCallExpr {
+			'FunctionCallExpr(name=${expr.name}, fun=${exprs.get(expr.fun).as_string(env, exprs)}, value=${exprs.get(expr.value).as_string(env, exprs)})'
+		}
+		LambdaExpr {
+			'LambdaExpr(param=${expr.param}, body=${exprs.get(expr.body).as_string(env, exprs)})'
+		}
+		IdentifierExpr {
+			'IdentifierExpr(name=${expr.name}, scope=${expr.scope})'
+		}
+		ParenthesesExpr {
+			'ParenthesesExpr(expr=${exprs.get(expr.expr).as_string(env, exprs)})'
+		}
+		BracketsExpr {
+			'BracketsExpr(expr=${exprs.get(expr.expr).as_string(env, exprs)})'
+		}
+		CurlyBracesExpr {
+			'CurlyBracesExpr(expr=${exprs.get(expr.expr).as_string(env, exprs)})'
+		}
+		LetExpr {
+			'LetExpr(name=${expr.name}, in=${exprs.get(expr.in).as_string(env, exprs)}, scope=${expr.scope})'
+		}
+		LetRecExpr {
+			'LetRecExpr(name=${expr.name}, in=${exprs.get(expr.in).as_string(env, exprs)}, scope=${expr.scope})'
+		}
+		TypeExpr {
+			'TypeExpr(name=${expr.name}, generics=${expr.generics}, expr=${exprs.get(expr.expr).as_string(env, exprs)})'
+		}
+		MatchExpr {
+			mut cases_str := []string{}
+			for case in expr.cases {
+			cases_str << exprs.get(case).as_string(env, exprs)
+			}
+			'MatchExpr(target=${exprs.get(expr.target).as_string(env, exprs)}, cases=[${cases_str.join(', ')}])'
+		}
+		ArrowExpr {
+			'ArrowExpr(lhs=${exprs.get(expr.lhs).as_string(env, exprs)}, rhs=${exprs.get(expr.rhs).as_string(env, exprs)})'
+		}
+	}
+}

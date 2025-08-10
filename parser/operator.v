@@ -24,8 +24,8 @@ pub const operators = {
 	// Comparison
 	'==':  Operator{Token{0, .equalequal}}
 	'~=':  Operator{Token{0, .tildeequal}}
-	'<':   Operator{Token{0, .greaterthan}}
-	'>':   Operator{Token{0, .lessthan}}
+	'<':   Operator{Token{0, .lessthan}}
+	'>':   Operator{Token{0, .greaterthan}}
 	'<=':  Operator{Token{0, .lessthanequal}}
 	'>=':  Operator{Token{0, .greaterthanequal}}
 	// Logical
