@@ -1,6 +1,6 @@
 module impl
 
-import data as _ { BinaryExpr, Environment, Expr, ExprBatch, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetRecExpr, ParenthesesExpr, Thunk, UnaryExpr, ValueExpr }
+import data as _ { BinaryExpr, Environment, Expr, ExprBatch, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, ParenthesesExpr, Thunk, UnaryExpr, ValueExpr }
 import parser as _ { Token, TokenType }
 
 pub struct Interpreter {
@@ -86,35 +86,74 @@ pub fn (mut i Interpreter) expr_let() !Expr {
 	is_recursive := i.expect(.rec)
 
 	if name := i.expect_identifier() {
+		mut params := []string{}
+
+		for {
+			if i.expect(.equal) {
+				break
+			}
+
+			param := i.expect_identifier() or {
+				return error('expected pattern or equal sign, but got ${err}')
+			}
+
+			params << param
+		}
+
 		// this should go in behaviour.v but it is here just so performance is better
 		before := i.env.scopes.scope
 		defer { i.env.scopes.set(before) }
 
-		if !i.expect(.equal) {
-			return error('expected = after identifier in let statement')
+		mut expr := Expr(ValueExpr{-1})
+
+		if params.len > 0 {
+			// read expr_lambda for more info ig
+			i.env.scopes.push()
+
+			fun := i.splat(params, i.expr_let()!)
+			expr = ValueExpr{i.env.values.add(fun)}
+
+			i.env.scopes.set(before)
+		} else {
+			expr = i.expr_let()!
 		}
 
-		mut expr := i.expr_let()!
 		i.env.define(name, Thunk{i.exprs.add(expr), i.env.scopes.scope})
 
 		if i.expect(.doublesemicolon) {
-			if is_recursive {
-				return LetRecExpr{name, -1, i.env.scopes.scope}
+			return match true {
+				params.len > 0 {
+					LetLambdaExpr{name, -1, i.env.scopes.scope}
+				}
+				is_recursive {
+					LetRecExpr{name, -1, i.env.scopes.scope}
+				}
+				else {
+					LetExpr{name, -1, i.env.scopes.scope}
+				}
 			}
-			return LetExpr{name, -1, i.env.scopes.scope}
 		}
 
 		if i.expect(.in) {
 			in_expr := i.expr_let()!
 
-			if is_recursive {
-				return LetRecExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
+			return match true {
+				params.len > 0 {
+					LetLambdaExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
+				}
+				is_recursive {
+					LetRecExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
+				}
+				else {
+					LetExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
+				}
 			}
-			return LetExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
 		}
+
+		return error("expected 'in' or ';;' after 'let ${name} ='")
 	}
 
-	panic('expected identifier after let in ${@METHOD}')
+	return error("expected identifier after 'let'")
 }
 
 pub fn (mut i Interpreter) expr_ifthenelse() !Expr {
@@ -138,6 +177,20 @@ pub fn (mut i Interpreter) expr_ifthenelse() !Expr {
 	}
 
 	return i.expr_lambda()
+}
+
+// transforms fun x y z -> ... into fun x -> fun y -> fun z -> ...
+fn (mut i Interpreter) splat(params []string, body Expr) Function {
+	if params.len == 1 {
+		return Function{params[0], body, i.env.scopes.scope}
+	}
+
+	fun := i.splat(params[1..], body) as Function
+	return Function{
+		param: params[0]
+		body:  ValueExpr{i.env.values.add(fun)}
+		scope: i.env.scopes.scope
+	}
 }
 
 pub fn (mut i Interpreter) expr_lambda() !Expr {
@@ -165,14 +218,12 @@ pub fn (mut i Interpreter) expr_lambda() !Expr {
 		i.env.scopes.push()
 		defer { i.env.scopes.set(before) }
 
-		fun := Function{
-			param: params[0]
-			body:  i.expr_let() or {
-				return error('expected function body after arrow, instead errore\'d: ${err}')
-			}
-			scope: i.env.scopes.scope
+		body := i.expr_let() or {
+			return error('expected function body after arrow, instead errore\'d: ${err}')
 		}
 
+		// fun x -> fun y -> fun z -> ...
+		fun := i.splat(params, body)
 		return ValueExpr{i.env.values.add(fun)}
 	}
 

@@ -41,13 +41,6 @@ pub:
 	value ExprIndex
 }
 
-// fun a -> b
-pub struct LambdaExpr {
-pub:
-	param string
-	body  ExprIndex
-}
-
 // a
 pub struct IdentifierExpr {
 pub:
@@ -90,6 +83,14 @@ pub:
 	scope ScopeIndex
 }
 
+// let a b c = ...
+pub struct LetLambdaExpr {
+pub:
+	name string
+	in ExprIndex
+	scope ScopeIndex
+}
+
 // type f 'x = a
 pub struct TypeExpr {
 pub:
@@ -119,13 +120,13 @@ pub union ExprData {
 	unary        UnaryExpr
 	binary       BinaryExpr
 	function     FunctionCallExpr
-	lambda       LambdaExpr
 	identifier   IdentifierExpr
 	parentheses  ParenthesesExpr
 	brackets     BracketsExpr
 	curly_braces CurlyBracesExpr
 	let          LetExpr
 	letrec       LetRecExpr
+	letlambda    LetLambdaExpr
 	type 			   TypeExpr
 	match 			 MatchExpr
 	arrow        ArrowExpr
@@ -136,13 +137,13 @@ pub type Expr = ValueExpr
 	| UnaryExpr
 	| BinaryExpr
 	| FunctionCallExpr
-	| LambdaExpr
 	| IdentifierExpr
 	| ParenthesesExpr
 	| BracketsExpr
 	| CurlyBracesExpr
 	| LetExpr
 	| LetRecExpr
+	| LetLambdaExpr
 	| TypeExpr
 	| MatchExpr
 	| ArrowExpr
@@ -153,13 +154,13 @@ pub enum ExprType {
 	unary
 	binary
 	function
-	lambda
 	identifier
 	parentheses
 	brackets
 	curly_braces
 	let
 	letrec
+	letlambda
 	type
 	match
 	arrow
@@ -204,12 +205,6 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 				function: expr
 			}
 		}
-		LambdaExpr {
-			eb.types << .lambda
-			eb.exprs << ExprData{
-				lambda: expr
-			}
-		}
 		IdentifierExpr {
 			eb.types << .identifier
 			eb.exprs << ExprData{
@@ -244,6 +239,12 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 			eb.types << .letrec
 			eb.exprs << ExprData{
 				letrec: expr
+			}
+		}
+		LetLambdaExpr {
+			eb.types << .letlambda
+			eb.exprs << ExprData{
+				letlambda: expr
 			}
 		}
 		TypeExpr {
@@ -287,13 +288,13 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.unary { Expr(eb.exprs[frame].unary) }
 		.binary { Expr(eb.exprs[frame].binary) }
 		.function { Expr(eb.exprs[frame].function) }
-		.lambda { Expr(eb.exprs[frame].lambda) }
 		.identifier { Expr(eb.exprs[frame].identifier) }
 		.parentheses { Expr(eb.exprs[frame].parentheses) }
 		.brackets { Expr(eb.exprs[frame].brackets) }
 		.curly_braces { Expr(eb.exprs[frame].curly_braces) }
 		.let { Expr(eb.exprs[frame].let) }
 		.letrec { Expr(eb.exprs[frame].letrec) }
+		.letlambda { Expr(eb.exprs[frame].letlambda) }
 		.type { Expr(eb.exprs[frame].type) }
 		.match { Expr(eb.exprs[frame].match) }
 		.arrow { Expr(eb.exprs[frame].arrow) }
@@ -355,9 +356,6 @@ pub fn (expr Expr) as_string(env Environment, exprs ExprBatch) string {
 		FunctionCallExpr {
 			'FunctionCallExpr(name=${expr.name}, fun=${exprs.get(expr.fun).as_string(env, exprs)}, value=${exprs.get(expr.value).as_string(env, exprs)})'
 		}
-		LambdaExpr {
-			'LambdaExpr(param=${expr.param}, body=${exprs.get(expr.body).as_string(env, exprs)})'
-		}
 		IdentifierExpr {
 			'IdentifierExpr(name=${expr.name}, scope=${expr.scope})'
 		}
@@ -370,11 +368,8 @@ pub fn (expr Expr) as_string(env Environment, exprs ExprBatch) string {
 		CurlyBracesExpr {
 			'CurlyBracesExpr(expr=${exprs.get(expr.expr).as_string(env, exprs)})'
 		}
-		LetExpr {
-			'LetExpr(name=${expr.name}, in=${exprs.get(expr.in).as_string(env, exprs)}, scope=${expr.scope})'
-		}
-		LetRecExpr {
-			'LetRecExpr(name=${expr.name}, in=${exprs.get(expr.in).as_string(env, exprs)}, scope=${expr.scope})'
+		LetExpr, LetRecExpr, LetLambdaExpr {
+			'${typeof(expr).name}(name=${expr.name}, in=${exprs.get(expr.in).as_string(env, exprs)}, scope=${expr.scope})'
 		}
 		TypeExpr {
 			'TypeExpr(name=${expr.name}, generics=${expr.generics}, expr=${exprs.get(expr.expr).as_string(env, exprs)})'

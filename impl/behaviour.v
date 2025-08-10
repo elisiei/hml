@@ -1,7 +1,7 @@
 module impl
 
 import math
-import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetRecExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
+import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
 
 pub fn (mut i Interpreter) primitive() !Value {
 	token := i.next() or { return error('end of input in ${@METHOD}') }
@@ -215,7 +215,7 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 
 			return i.interpret_one(i.exprs.get(expr.expr))!
 		}
-		LetExpr, LetRecExpr {
+		LetExpr, LetRecExpr, LetLambdaExpr {
 			before := i.env.scopes.scope
 			i.env.scopes.set(expr.scope)
 			defer { i.env.scopes.set(before) }
@@ -228,7 +228,7 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 
 			_, raw := i.env.get(expr.name)!
 			match raw.extract_value() {
-				Thunk {
+				Thunk, Function {
 					val := i.thunk_force(mut raw)!
 
 					if val !is Function && expr is LetRecExpr {
@@ -262,8 +262,12 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 		FunctionCallExpr {
 			fun := i.interpret_one(i.exprs.get(expr.fun))! as Function
 
+			before := i.env.scopes.scope
+			// partial application intermid scope
+			// yes we must create a new scope for every call
+			// otherwise, we would pollute the shit out of the function
 			i.env.scopes.push()
-			defer { i.env.scopes.pop() }
+			defer { i.env.scopes.set(before) }
 
 			i.env.define_eagerly(fun.param, i.interpret_one(i.exprs.get(expr.value))!)
 			return i.interpret_one(fun.body)!
