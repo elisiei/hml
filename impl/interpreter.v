@@ -1,6 +1,6 @@
 module impl
 
-import data as _ { BinaryExpr, Environment, Expr, ExprBatch, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, ParenthesesExpr, Thunk, UnaryExpr, ValueExpr }
+import data as _ { BinaryExpr, Environment, Expr, ExprBatch, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, ParenthesesExpr, Thunk, UnaryExpr, ValueExpr }
 import parser as _ { Token, TokenType }
 
 pub struct Interpreter {
@@ -122,6 +122,9 @@ pub fn (mut i Interpreter) expr_let() !Expr {
 
 		if i.expect(.doublesemicolon) {
 			return match true {
+				params.len > 0 && is_recursive {
+					LetRecLambdaExpr{name, -1, i.env.scopes.scope}
+				}
 				params.len > 0 {
 					LetLambdaExpr{name, -1, i.env.scopes.scope}
 				}
@@ -138,6 +141,9 @@ pub fn (mut i Interpreter) expr_let() !Expr {
 			in_expr := i.expr_let()!
 
 			return match true {
+				params.len > 0 && is_recursive {
+					LetRecLambdaExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
+				}
 				params.len > 0 {
 					LetLambdaExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
 				}

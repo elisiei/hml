@@ -91,6 +91,14 @@ pub:
 	scope ScopeIndex
 }
 
+// let rec a b c = ...
+pub struct LetRecLambdaExpr {
+pub:
+	name string
+	in ExprIndex
+	scope ScopeIndex
+}
+
 // type f 'x = a
 pub struct TypeExpr {
 pub:
@@ -127,6 +135,7 @@ pub union ExprData {
 	let          LetExpr
 	letrec       LetRecExpr
 	letlambda    LetLambdaExpr
+	letreclambda LetRecLambdaExpr
 	type 			   TypeExpr
 	match 			 MatchExpr
 	arrow        ArrowExpr
@@ -144,6 +153,7 @@ pub type Expr = ValueExpr
 	| LetExpr
 	| LetRecExpr
 	| LetLambdaExpr
+	| LetRecLambdaExpr
 	| TypeExpr
 	| MatchExpr
 	| ArrowExpr
@@ -161,6 +171,7 @@ pub enum ExprType {
 	let
 	letrec
 	letlambda
+	letreclambda
 	type
 	match
 	arrow
@@ -247,6 +258,12 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 				letlambda: expr
 			}
 		}
+		LetRecLambdaExpr {
+			eb.types << .letreclambda
+			eb.exprs << ExprData{
+				letreclambda: expr
+			}
+		}
 		TypeExpr {
 			eb.types << .type
 			eb.exprs << ExprData{
@@ -295,6 +312,7 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.let { Expr(eb.exprs[frame].let) }
 		.letrec { Expr(eb.exprs[frame].letrec) }
 		.letlambda { Expr(eb.exprs[frame].letlambda) }
+		.letreclambda { Expr(eb.exprs[frame].letreclambda) }
 		.type { Expr(eb.exprs[frame].type) }
 		.match { Expr(eb.exprs[frame].match) }
 		.arrow { Expr(eb.exprs[frame].arrow) }
@@ -368,7 +386,7 @@ pub fn (expr Expr) as_string(env Environment, exprs ExprBatch) string {
 		CurlyBracesExpr {
 			'CurlyBracesExpr(expr=${exprs.get(expr.expr).as_string(env, exprs)})'
 		}
-		LetExpr, LetRecExpr, LetLambdaExpr {
+		LetExpr, LetRecExpr, LetLambdaExpr, LetRecLambdaExpr {
 			'${typeof(expr).name}(name=${expr.name}, in=${exprs.get(expr.in).as_string(env, exprs)}, scope=${expr.scope})'
 		}
 		TypeExpr {

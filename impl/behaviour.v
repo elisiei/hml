@@ -1,7 +1,7 @@
 module impl
 
 import math
-import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
+import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
 
 pub fn (mut i Interpreter) primitive() !Value {
 	token := i.next() or { return error('end of input in ${@METHOD}') }
@@ -215,7 +215,7 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 
 			return i.interpret_one(i.exprs.get(expr.expr))!
 		}
-		LetExpr, LetRecExpr, LetLambdaExpr {
+		LetExpr, LetRecExpr, LetLambdaExpr, LetRecLambdaExpr {
 			before := i.env.scopes.scope
 			i.env.scopes.set(expr.scope)
 			defer { i.env.scopes.set(before) }
@@ -231,13 +231,16 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 				Thunk, Function {
 					val := i.thunk_force(mut raw)!
 
-					if val !is Function && expr is LetRecExpr {
-						return error('letrec can only be used with functions')
+					if expr is LetRecExpr || expr is LetRecLambdaExpr {
+						if val !is Function {
+							return error('letrec can only be used with functions')
+						}
 					}
-
-					if val is Function && expr !is LetRecExpr {
-						i.env.scopes.set(val.scope)
-						i.env.define_eagerly(expr.name, Nil{})
+					if expr is LetExpr || expr is LetLambdaExpr {
+						if val is Function {
+							i.env.scopes.set(val.scope)
+							i.env.define_eagerly(expr.name, Nil{})
+						}
 					}
 
 					return val
@@ -275,10 +278,10 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 		IfExpr {
 			cond := i.interpret_one(i.exprs.get(expr.cond))! as Bool
 
-			if cond.value {
-				return i.interpret_one(i.exprs.get(expr.then))
+			return if cond.value {
+				i.interpret_one(i.exprs.get(expr.then))
 			} else {
-				return i.interpret_one(i.exprs.get(expr.else))
+				i.interpret_one(i.exprs.get(expr.else))
 			}
 		}
 		else {
