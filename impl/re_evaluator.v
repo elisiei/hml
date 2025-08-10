@@ -56,11 +56,8 @@ pub fn (mut e Evaluator) recalc_op(tag TokenType) !(string, Operator) {
 	id := e.input[e.start..e.start + len]
 	if op := parser.operators[id] {
 		return id, Operator{
-			tag:   tag
+			tag:   op.tag
 			start: e.start
-			assoc: op.assoc
-			arity: op.arity
-			prec:  op.prec
 		}
 	}
 	return scanner.syntax_error('invalid operator ${id}')

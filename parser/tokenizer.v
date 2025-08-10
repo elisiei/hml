@@ -75,9 +75,6 @@ pub fn (mut t Tokenizer) parse_all() !Token {
 		c == `,` {
 			return Token{t.tip + start_index, .comma}
 		}
-		c == `|` {
-			return Token{t.tip + start_index, .pipe}
-		}
 		c == `{` {
 			return Token{t.tip + start_index, .table_start}
 		}
@@ -186,6 +183,9 @@ fn (mut t Tokenizer) parse_id() !Token {
 		}
 		'and' {
 			Token{t.tip + start_index, .and}
+		}
+		'begin' {
+			Token{t.tip + start_index, .begin}
 		}
 		'end' {
 			Token{t.tip + start_index, .end}

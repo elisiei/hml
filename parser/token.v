@@ -66,6 +66,7 @@ pub enum TokenType {
 	then
 	else
 	end
+	begin
 	// operators
 	dot
 	dotdot
@@ -96,6 +97,7 @@ pub enum TokenType {
 	greaterthanequal
 	arrow
 	tilde
+	pipegt
 }
 
 pub fn (o TokenType) operator_length() int {
@@ -104,7 +106,8 @@ pub fn (o TokenType) operator_length() int {
 			1
 		}
 		.plusdot, .minusdot, .astheriskdot, .slashdot, .percentagedot, .dotdot, .equalequal,
-		.tildeequal, .greaterthan, .lessthan, .or, .arrow, .lessthanequal, .greaterthanequal {
+		.pipegt, .tildeequal, .greaterthan, .lessthan, .or, .arrow, .lessthanequal,
+		.greaterthanequal {
 			2
 		}
 		.and {

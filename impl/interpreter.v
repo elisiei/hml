@@ -105,14 +105,7 @@ pub fn (mut i Interpreter) expr_let() !Expr {
 		}
 
 		if i.expect(.in) {
-			i.env.scopes.push()
-			defer { i.env.scopes.pop() }
-
 			in_expr := i.expr_let()!
-
-			if !i.expect(.end) {
-				return error("expected 'end' after 'let ... in ...' statement")
-			}
 
 			if is_recursive {
 				return LetRecExpr{name, i.exprs.add(in_expr), i.env.scopes.scope}
@@ -188,12 +181,26 @@ pub fn (mut i Interpreter) expr_or() !Expr {
 }
 
 pub fn (mut i Interpreter) expr_and() !Expr {
-	mut lhs := i.expr_eq()!
+	mut lhs := i.expr_pipe()!
 	for i.expect(.and) {
+		lhs_index := i.exprs.add(lhs)
+		rhs := i.expr_pipe()!
+		rhs_index := i.exprs.add(rhs)
+		lhs = BinaryExpr{lhs_index, .and, rhs_index}
+	}
+	return lhs
+}
+
+pub fn (mut i Interpreter) expr_pipe() !Expr {
+	mut lhs := i.expr_eq()!
+	for i.expect(.pipegt) {
 		lhs_index := i.exprs.add(lhs)
 		rhs := i.expr_eq()!
 		rhs_index := i.exprs.add(rhs)
-		lhs = BinaryExpr{lhs_index, .and, rhs_index}
+		lhs = FunctionCallExpr{
+			fun:   rhs_index
+			value: lhs_index
+		}
 	}
 	return lhs
 }
@@ -218,7 +225,6 @@ pub fn (mut i Interpreter) expr_noteq() !Expr {
 		rhs_index := i.exprs.add(rhs)
 		lhs = BinaryExpr{lhs_index, .tildeequal, rhs_index}
 	}
-
 	return lhs
 }
 
@@ -377,6 +383,19 @@ pub fn (mut i Interpreter) expr_atom() !Expr {
 		}
 
 		return error('unclosed parenthesis at ${i.stack[i.frame - 1].start}')
+	}
+
+	if i.expect(.begin) {
+		expr := i.expr_let() or {
+			if i.expect(.end) {
+				return ParenthesesExpr{-1}
+			}
+			return error('expected expression after begin at ${i.stack[i.frame - 1].start}')
+		}
+		if i.expect(.end) {
+			return ParenthesesExpr{i.exprs.add(expr)}
+		}
+		return error('unclosed begin at ${i.stack[i.frame - 1].start}')
 	}
 
 	if name := i.expect_identifier() {

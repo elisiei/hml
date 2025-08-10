@@ -1,41 +1,7 @@
 module parser
 
-pub enum Associativity {
-	left
-	right
-	none
-}
-
-pub enum Arity {
-	unary
-	binary
-	unary_binary
-}
-
-pub enum Precedence {
-	member_access  = 1
-	unary          = 2
-	function_call  = 3
-	multiplicative = 4
-	additive       = 5
-	bit_shifting   = 6
-	relational     = 7
-	equality       = 8
-	bitwise_and    = 9
-	bitwise_xor    = 10
-	bitwise_or     = 11
-	logical_and    = 12
-	logical_or     = 13
-	assignment     = 14
-	comma          = 15
-}
-
 pub struct Operator {
 	Token
-pub:
-	assoc Associativity // the associativity of the operator, used to determine the order of operations
-	arity Arity         // the arity of the operator, used to determine whether '-' is a unary or binary operator
-	prec  Precedence    // the precedence of the operator, used to determine the order of operations
 }
 
 // Example precedence (from high to low):
@@ -43,36 +9,37 @@ pub:
 // the others are self explanatory
 pub const operators = {
 	// Arithmetic
-	'+':   Operator{Token{0, .plus}, .left, .binary, .additive}
-	'-':   Operator{Token{0, .minus}, .left, .unary_binary, .additive}
-	'*':   Operator{Token{0, .astherisk}, .left, .binary, .multiplicative}
-	'/':   Operator{Token{0, .slash}, .left, .binary, .multiplicative}
-	'%':   Operator{Token{0, .percentage}, .left, .binary, .multiplicative}
-	'^':   Operator{Token{0, .caret}, .left, .binary, .multiplicative}
+	'+':   Operator{Token{0, .plus}}
+	'-':   Operator{Token{0, .minus}}
+	'*':   Operator{Token{0, .astherisk}}
+	'/':   Operator{Token{0, .slash}}
+	'%':   Operator{Token{0, .percentage}}
+	'^':   Operator{Token{0, .caret}}
 	// Floating point arithmetic
-	'+.':  Operator{Token{0, .plusdot}, .left, .binary, .additive}
-	'-.':  Operator{Token{0, .minusdot}, .left, .binary, .additive}
-	'*.':  Operator{Token{0, .astheriskdot}, .left, .binary, .multiplicative}
-	'/.':  Operator{Token{0, .slashdot}, .left, .binary, .multiplicative}
-	'%.':  Operator{Token{0, .percentagedot}, .left, .binary, .multiplicative}
+	'+.':  Operator{Token{0, .plusdot}}
+	'-.':  Operator{Token{0, .minusdot}}
+	'*.':  Operator{Token{0, .astheriskdot}}
+	'/.':  Operator{Token{0, .slashdot}}
+	'%.':  Operator{Token{0, .percentagedot}}
 	// Comparison
-	'==':  Operator{Token{0, .equalequal}, .none, .binary, .equality}
-	'~=':  Operator{Token{0, .tildeequal}, .none, .binary, .equality}
-	'<':   Operator{Token{0, .greaterthan}, .none, .binary, .relational}
-	'>':   Operator{Token{0, .lessthan}, .none, .binary, .relational}
-	'<=':  Operator{Token{0, .lessthanequal}, .none, .binary, .relational}
-	'>=':  Operator{Token{0, .greaterthanequal}, .none, .binary, .relational}
+	'==':  Operator{Token{0, .equalequal}}
+	'~=':  Operator{Token{0, .tildeequal}}
+	'<':   Operator{Token{0, .greaterthan}}
+	'>':   Operator{Token{0, .lessthan}}
+	'<=':  Operator{Token{0, .lessthanequal}}
+	'>=':  Operator{Token{0, .greaterthanequal}}
 	// Logical
-	'and': Operator{Token{0, .and}, .left, .binary, .logical_and}
-	'or':  Operator{Token{0, .or}, .left, .binary, .logical_or}
+	'and': Operator{Token{0, .and}}
+	'or':  Operator{Token{0, .or}}
 	// Concatenation
-	'..':  Operator{Token{0, .dotdot}, .left, .binary, .additive}
+	'..':  Operator{Token{0, .dotdot}}
 	// Comma
-	',':   Operator{Token{0, .comma}, .left, .binary, .comma}
+	',':   Operator{Token{0, .comma}}
 	// Member access
-	'.':   Operator{Token{0, .dot}, .left, .binary, .member_access}
-	// Pipe operator
-	'->':  Operator{Token{0, .arrow}, .left, .binary, .member_access}
+	'.':   Operator{Token{0, .dot}}
+	'->':  Operator{Token{0, .arrow}}
 	// Assignment
-	'=':   Operator{Token{0, .equal}, .right, .binary, .assignment}
+	'=':   Operator{Token{0, .equal}}
+	// pipe operator
+	'|>':  Operator{Token{0, .pipegt}}
 }

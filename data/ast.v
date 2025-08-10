@@ -10,7 +10,7 @@ pub:
 	value EnvironmentIndex
 }
 
-// if a then b else c
+// if_ a then b else c
 pub struct IfExpr {
 pub:
 	cond ExprIndex
@@ -48,6 +48,7 @@ pub:
 	body  ExprIndex
 }
 
+// a
 pub struct IdentifierExpr {
 pub:
 	name  string
@@ -72,6 +73,8 @@ pub:
 	expr ExprIndex
 }
 
+// let a = b in c
+// let a = b;;
 pub struct LetExpr {
 pub:
 	name  string
@@ -79,6 +82,7 @@ pub:
 	scope ScopeIndex
 }
 
+// let rec a = fun x -> x in c
 pub struct LetRecExpr {
 pub:
 	name string
@@ -86,9 +90,32 @@ pub:
 	scope ScopeIndex
 }
 
+// type f 'x = a
+pub struct TypeExpr {
+pub:
+	name string
+	generics []string
+	expr ExprIndex
+}
+
+// match a with b -> c | d -> e
+pub struct MatchExpr {
+pub:
+	target ExprIndex
+	cases  []ExprIndex
+}
+
+// a -> b
+pub struct ArrowExpr {
+pub:
+	left  ExprIndex
+	right ExprIndex
+}
+
+// Represents the data for an expression, allowing for different types of expressions to be stored in a single union.
 pub union ExprData {
 	value        ValueExpr
-	if           IfExpr
+	if_          IfExpr
 	unary        UnaryExpr
 	binary       BinaryExpr
 	function     FunctionCallExpr
@@ -99,6 +126,9 @@ pub union ExprData {
 	curly_braces CurlyBracesExpr
 	let          LetExpr
 	letrec       LetRecExpr
+	type 			   TypeExpr
+	match 			 MatchExpr
+	arrow        ArrowExpr
 }
 
 pub type Expr = ValueExpr
@@ -113,15 +143,13 @@ pub type Expr = ValueExpr
 	| CurlyBracesExpr
 	| LetExpr
 	| LetRecExpr
-
-pub enum Side {
-	left
-	right
-}
+	| TypeExpr
+	| MatchExpr
+	| ArrowExpr
 
 pub enum ExprType {
 	value
-	if
+	if_
 	unary
 	binary
 	function
@@ -132,6 +160,9 @@ pub enum ExprType {
 	curly_braces
 	let
 	letrec
+	type
+	match
+	arrow
 }
 
 pub struct ExprBatch {
@@ -150,9 +181,9 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 			}
 		}
 		IfExpr {
-			eb.types << .if
+			eb.types << .if_
 			eb.exprs << ExprData{
-				if: expr
+				if_: expr
 			}
 		}
 		UnaryExpr {
@@ -215,6 +246,24 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 				letrec: expr
 			}
 		}
+		TypeExpr {
+			eb.types << .type
+			eb.exprs << ExprData{
+				type: expr
+			}
+		}
+		MatchExpr {
+			eb.types << .match
+			eb.exprs << ExprData{
+				match: expr
+			}
+		}
+		ArrowExpr {
+			eb.types << .arrow
+			eb.exprs << ExprData{
+				arrow: expr
+			}
+		}
 	}
 
 	return eb.types.len - 1
@@ -234,7 +283,7 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 	}
 	return match eb.types[frame] {
 		.value { Expr(eb.exprs[frame].value) }
-		.if { Expr(eb.exprs[frame].if) }
+		.if_ { Expr(eb.exprs[frame].if_) }
 		.unary { Expr(eb.exprs[frame].unary) }
 		.binary { Expr(eb.exprs[frame].binary) }
 		.function { Expr(eb.exprs[frame].function) }
@@ -245,6 +294,9 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.curly_braces { Expr(eb.exprs[frame].curly_braces) }
 		.let { Expr(eb.exprs[frame].let) }
 		.letrec { Expr(eb.exprs[frame].letrec) }
+		.type { Expr(eb.exprs[frame].type) }
+		.match { Expr(eb.exprs[frame].match) }
+		.arrow { Expr(eb.exprs[frame].arrow) }
 	}
 }
 
@@ -285,10 +337,4 @@ pub fn (mut it Iterator) next() ?Expr {
 	return e
 }
 
-@[inline]
-pub fn ExprBatch.new(initial_capacity int) ExprBatch {
-	return ExprBatch{
-		exprs: []ExprData{cap: initial_capacity}
-		types: []ExprType{cap: initial_capacity}
-	}
-}
+

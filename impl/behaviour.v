@@ -223,6 +223,8 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			defer { i.env.scopes.set(before) }
 
 			if expr.in != -1 {
+				i.env.scopes.push()
+				defer { i.env.scopes.pop() }
 				return i.interpret_one(i.exprs.get(expr.in))!
 			}
 
@@ -230,6 +232,10 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			match raw.extract_value() {
 				Thunk {
 					val := i.thunk_force(mut raw)!
+
+					if val !is Function && expr is LetRecExpr {
+						return error('letrec can only be used with functions')
+					}
 
 					if val is Function && expr !is LetRecExpr {
 						i.env.scopes.set(val.scope)
