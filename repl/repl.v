@@ -67,7 +67,7 @@ pub fn (mut r Repl) loop() ! {
 		}
 		tip := r.program.len
 
-		input := read_line('vua>> ') or {
+		input := read_line('ml>> ') or {
 			println('\nGoodbye')
 			break
 		}

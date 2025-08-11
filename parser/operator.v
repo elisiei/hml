@@ -44,4 +44,5 @@ pub const operators = {
 	// types
 	'->':  Operator{Token{0, .arrow}}
 	'|':   Operator{Token{0, .pipe}}
+	':':   Operator{Token{0, .colon}}
 }

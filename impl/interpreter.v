@@ -1,6 +1,6 @@
 module impl
 
-import data as _ { BinaryExpr, Environment, Expr, ExprBatch, ExprIndex, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, ParenthesesExpr, Thunk, UnaryExpr, ValueExpr, WildCardExpr, WildCardExpr }
+import data as _ { BinaryExpr, Environment, Expr, ExprBatch, ExprIndex, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, ParenthesesExpr, Thunk, TypeableExpr, UnaryExpr, ValueExpr, WildCardExpr, WildCardExpr }
 import parser as _ { Token, TokenType }
 
 pub struct Interpreter {
@@ -93,6 +93,16 @@ pub fn (mut i Interpreter) expr_comment() !Expr {
 	if com := i.expect_comment() {
 		$if debug {
 			println('com: (* ${com} *)')
+		}
+	}
+
+	return i.expr_type()
+}
+
+pub fn (mut i Interpreter) expr_type() !Expr {
+	for i.expect(.datatype) {
+		if name := i.expect_identifier() {
+			eprintln('typename: ${name}')
 		}
 	}
 
@@ -488,7 +498,18 @@ pub fn (mut i Interpreter) expr_unary() !Expr {
 		index := i.exprs.add(single)
 		return UnaryExpr{.echo, index}
 	}
-	return i.expr_call()!
+	return i.expr_typeable()!
+}
+
+pub fn (mut i Interpreter) expr_typeable() !Expr {
+	mut lhs := i.expr_call()!
+
+	for i.expect(.colon) {
+		rhs := i.expr_call()!
+		return TypeableExpr{i.exprs.add(lhs), i.exprs.add(rhs)}
+	}
+
+	return lhs
 }
 
 pub fn (mut i Interpreter) expr_call() !Expr {

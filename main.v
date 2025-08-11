@@ -28,6 +28,9 @@ pub fn (p Process) run(input string) {
 
 	for !tokenizer.end_of_input() {
 		token := tokenizer.parse_all() or { panic(err) }
+		if token.tag in [.comment, .eof] {
+			continue
+		}
 		tokens << token
 	}
 
@@ -42,7 +45,7 @@ pub fn (p Process) run(input string) {
 		exprs: p.exprs
 	}
 
-	unsafe { interpreter.interpret() or { return } }
+	unsafe { interpreter.interpret() or { panic(err) } }
 }
 
 fn main() {

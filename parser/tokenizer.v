@@ -67,9 +67,6 @@ pub fn (mut t Tokenizer) parse_all() !Token {
 			}
 			return Token{t.tip + start_index, .semicolon}
 		}
-		c == `:` {
-			return Token{t.tip + start_index, .colon}
-		}
 		c == `,` {
 			return Token{t.tip + start_index, .comma}
 		}
@@ -220,6 +217,9 @@ fn (mut t Tokenizer) parse_id() !Token {
 		}
 		'echo' {
 			Token{t.tip + start_index, .echo}
+		}
+		'datatype' {
+			Token{t.tip + start_index, .datatype}
 		}
 		else {
 			return Token{t.tip + start_index, .identifier}

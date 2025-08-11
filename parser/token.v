@@ -47,7 +47,6 @@ pub enum TokenType {
 	// punctuation
 	comma
 	comment
-	colon
 	newline
 	angle_bracket_left
 	angle_bracket_right
@@ -70,9 +69,12 @@ pub enum TokenType {
 	match
 	with
 	echo
+	type
+	datatype
 	// operators
 	dot
 	dotdot
+	colon
 	plus
 	minus
 	astherisk
@@ -105,7 +107,7 @@ pub enum TokenType {
 
 pub fn (o TokenType) operator_length() int {
 	return match o {
-		.plus, .minus, .astherisk, .slash, .percentage, .dot, .comma, .equal, .tilde {
+		.plus, .minus, .astherisk, .slash, .percentage, .dot, .comma, .equal, .tilde, .colon {
 			1
 		}
 		.plusdot, .minusdot, .astheriskdot, .slashdot, .percentagedot, .dotdot, .equalequal,

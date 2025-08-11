@@ -71,7 +71,7 @@ pub:
 pub struct LetExpr {
 pub:
 	name  string
-	in  ExprIndex
+	in_ ExprIndex
 	scope ScopeIndex
 }
 
@@ -79,7 +79,7 @@ pub:
 pub struct LetRecExpr {
 pub:
 	name string
-	in ExprIndex
+	in_ ExprIndex
 	scope ScopeIndex
 }
 
@@ -87,7 +87,7 @@ pub:
 pub struct LetLambdaExpr {
 pub:
 	name string
-	in ExprIndex
+	in_ ExprIndex
 	scope ScopeIndex
 }
 
@@ -95,7 +95,7 @@ pub:
 pub struct LetRecLambdaExpr {
 pub:
 	name string
-	in ExprIndex
+	in_ ExprIndex
 	scope ScopeIndex
 }
 
@@ -124,7 +124,14 @@ pub:
 	rhs ExprIndex
 }
 
-// Represents the data for an expression, allowing for different types of expressions to be stored in a single union.
+// (a : b)
+pub struct TypeableExpr {
+pub:
+	lhs ExprIndex
+	rhs ExprIndex
+}
+
+// Represents the data for an expression, allowing for different types of expressions to be stored in_ a single union.
 pub union ExprData {
 	value        ValueExpr
 	if_          IfExpr
@@ -139,10 +146,11 @@ pub union ExprData {
 	letrec       LetRecExpr
 	letlambda    LetLambdaExpr
 	letreclambda LetRecLambdaExpr
-	type 			   TypeExpr
+	type_ 			   TypeExpr
 	match_ 			 MatchExpr
 	wildcard     WildCardExpr
 	arrow        ArrowExpr
+	typeable     TypeableExpr
 }
 
 pub type Expr = ValueExpr
@@ -162,6 +170,7 @@ pub type Expr = ValueExpr
 	| MatchExpr
 	| WildCardExpr
 	| ArrowExpr
+	| TypeableExpr
 
 pub enum ExprType {
 	value
@@ -177,10 +186,11 @@ pub enum ExprType {
 	letrec
 	letlambda
 	letreclambda
-	type
+	type_
 	match_
 	wildcard
 	arrow
+	typeable
 }
 
 pub struct ExprBatch {
@@ -271,9 +281,9 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 			}
 		}
 		TypeExpr {
-			eb.types << .type
+			eb.types << .type_
 			eb.exprs << ExprData{
-				type: expr
+				type_: expr
 			}
 		}
 		MatchExpr {
@@ -292,6 +302,12 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 			eb.types << .arrow
 			eb.exprs << ExprData{
 				arrow: expr
+			}
+		}
+		TypeableExpr {
+			eb.types << .typeable
+			eb.exprs << ExprData{
+				typeable: expr
 			}
 		}
 	}
@@ -325,10 +341,11 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.letrec { Expr(eb.exprs[frame].letrec) }
 		.letlambda { Expr(eb.exprs[frame].letlambda) }
 		.letreclambda { Expr(eb.exprs[frame].letreclambda) }
-		.type { Expr(eb.exprs[frame].type) }
+		.type_ { Expr(eb.exprs[frame].type_) }
 		.match_ { Expr(eb.exprs[frame].match_) }
 		.wildcard { Expr(eb.exprs[frame].wildcard) }
 		.arrow { Expr(eb.exprs[frame].arrow) }
+		.typeable { Expr(eb.exprs[frame].typeable) }
 	}
 }
 
@@ -406,7 +423,7 @@ pub fn (expr Expr) as_string(env Environment, exprs ExprBatch) string {
 			'CurlyBracesExpr(expr=${exprs.get(expr.expr).as_string(env, exprs)})'
 		}
 		LetExpr, LetRecExpr, LetLambdaExpr, LetRecLambdaExpr {
-			'${typeof(expr).name}(name=${expr.name}, in=${exprs.get(expr.in).as_string(env, exprs)}, scope=${expr.scope})'
+			'${typeof(expr).name}(name=${expr.name}, in=${exprs.get(expr.in_).as_string(env, exprs)}, scope=${expr.scope})'
 		}
 		TypeExpr {
 			'TypeExpr(name=${expr.name}, generics=${expr.generics}, expr=${exprs.get(expr.expr).as_string(env, exprs)})'
@@ -414,7 +431,7 @@ pub fn (expr Expr) as_string(env Environment, exprs ExprBatch) string {
 		MatchExpr {
 			mut cases_str := []string{}
 			for case in expr.cases {
-			cases_str << exprs.get(case).as_string(env, exprs)
+				cases_str << exprs.get(case).as_string(env, exprs)
 			}
 			'MatchExpr(target=${exprs.get(expr.target).as_string(env, exprs)}, cases=[${cases_str.join(', ')}])'
 		}
@@ -423,6 +440,9 @@ pub fn (expr Expr) as_string(env Environment, exprs ExprBatch) string {
 		}
 		ArrowExpr {
 			'ArrowExpr(lhs=${exprs.get(expr.lhs).as_string(env, exprs)}, rhs=${exprs.get(expr.rhs).as_string(env, exprs)})'
+		}
+		TypeableExpr {
+			'Typeable(lhs=${exprs.get(expr.lhs).as_string(env, exprs)}, rhs=${exprs.get(expr.rhs).as_string(env, exprs)})'
 		}
 	}
 }

@@ -1,7 +1,7 @@
 module impl
 
 import math
-import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr, WildCardExpr }
+import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, Nil, Number, ParenthesesExpr, String, Thunk, TypeExpr, UnaryExpr, Value, ValueExpr, WildCardExpr }
 
 pub fn (mut i Interpreter) primitive() !Value {
 	token := i.next() or { return error('end of input in ${@METHOD}') }
@@ -221,9 +221,9 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			return i.interpret_one(i.exprs.get(expr.expr))!
 		}
 		LetExpr, LetRecExpr, LetLambdaExpr, LetRecLambdaExpr {
-			if expr.in != -1 {
+			if expr.in_ != -1 {
 				i.env.scopes.push()
-				v := i.interpret_one(i.exprs.get(expr.in))!
+				v := i.interpret_one(i.exprs.get(expr.in_))!
 				// i.env.scopes.pop()
 				return v
 			}
@@ -338,7 +338,16 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 pub fn (mut i Interpreter) interpret() !Value {
 	mut v := Value(Nil{})
 	for !i.end_of_input() {
-		v = i.interpret_one(i.expr()!)!
+		expr := i.expr()!
+		match expr {
+			TypeExpr {
+				i.interpret_one(expr)!
+				continue
+			}
+			else {
+				v = i.interpret_one(expr)!
+			}
+		}
 	}
 
 	return v
