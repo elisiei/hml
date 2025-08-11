@@ -69,6 +69,7 @@ pub enum TokenType {
 	begin
 	match
 	with
+	echo
 	// operators
 	dot
 	dotdot

@@ -26,12 +26,12 @@ pub fn (mut t Tokenizer) parse_comment() !Token {
 		return t.syntax_error('invalid comment')
 	}
 
-	for !t.end_of_input() {
-		if t.term(`*`) && t.term(`)`) {
+	for t.term(`*`) || !t.end_of_input() {
+		if t.term(`)`) {
 			t.commit_frame()
 			return Token{t.tip + start_index, .comment}
 		}
-		t.advance(1) // 1 char
+		t.advance(1)
 	}
 
 	return t.syntax_error('uncompleted comment')
@@ -217,6 +217,9 @@ fn (mut t Tokenizer) parse_id() !Token {
 		}
 		'with' {
 			Token{t.tip + start_index, .with}
+		}
+		'echo' {
+			Token{t.tip + start_index, .echo}
 		}
 		else {
 			return Token{t.tip + start_index, .identifier}

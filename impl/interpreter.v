@@ -68,14 +68,35 @@ pub fn (mut i Interpreter) expect_identifier() ?string {
 	return none
 }
 
+pub fn (mut i Interpreter) expect_comment() ?string {
+	if token := i.next() {
+		if token.tag == .comment {
+			mut e := Evaluator{i.input, token.start}
+			return e.recalc_comment() or { return none }
+		}
+		i.frame--
+	}
+	return none
+}
+
 pub fn (i &Interpreter) peek() Token {
 	return if i.frame < i.stack.len { i.stack[i.frame] } else { Token{0, .eof} }
 }
 
 pub fn (mut i Interpreter) expr() !Expr {
-	e := i.expr_let()!
+	e := i.expr_comment()!
 	i.exprs.add(e)
 	return e
+}
+
+pub fn (mut i Interpreter) expr_comment() !Expr {
+	if com := i.expect_comment() {
+		$if debug {
+			println('com: (* ${com} *)')
+		}
+	}
+
+	return i.expr_let()
 }
 
 pub fn (mut i Interpreter) expr_let() !Expr {
@@ -459,6 +480,11 @@ pub fn (mut i Interpreter) expr_unary() !Expr {
 		single := i.expr_unary()!
 		index := i.exprs.add(single)
 		return UnaryExpr{.tilde, index}
+	} else if i.expect(.echo) {
+		// unary tilde
+		single := i.expr_unary()!
+		index := i.exprs.add(single)
+		return UnaryExpr{.echo, index}
 	}
 	return i.expr_call()!
 }

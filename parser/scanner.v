@@ -7,7 +7,7 @@ pub:
 	input string // the scanner is a state machine that scans a string, this string is a line of code
 pub mut:
 	max_pos int // the scanner's maximum position reached in the input string
-	stack   []int = []int{len: 256, cap: 256, init: 0} // the scanner's input position stack
+	stack   []int = []int{len: 1024, cap: 1024, init: 0} // the scanner's input position stack
 	frame   int // the scanner's input position stack is a stack of frames
 mut:
 	lc int = 1 // the scanner's line count for debugging purposes
@@ -19,6 +19,7 @@ pub fn (mut s Scanner) stack_frame() int {
 	return s.stack[s.frame]
 }
 
+@[inline]
 pub fn (mut s Scanner) advance(delta int) {
 	s.rc += delta
 	s.stack[s.frame] += delta
@@ -71,7 +72,7 @@ pub fn (mut s Scanner) reset() {
 	s.rc = 0
 	s.frame = 0
 	s.max_pos = 0
-	s.stack = []int{len: 256, cap: 256, init: 0}
+	s.stack = []int{len: 1024, cap: 1024, init: 0}
 }
 
 pub fn (mut s Scanner) rollback() {
@@ -174,12 +175,9 @@ pub fn (mut s Scanner) pred(func fn (u8) bool) bool {
 	return true
 }
 
-pub fn (mut s Scanner) many(str string) bool {
-	if s.input.len < s.stack_frame() + str.len {
-		return false
-	}
-
-	if s != s.input[s.stack_frame()..s.stack_frame() + str.len] {
+@[inline]
+pub fn (mut s Scanner) string(str string) bool {
+	if str != s.input[s.stack_frame()..s.stack_frame() + str.len] {
 		return false
 	}
 

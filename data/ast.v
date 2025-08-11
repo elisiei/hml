@@ -347,6 +347,12 @@ pub fn (eb ExprBatch) safe_get(frame ExprIndex) !Expr {
 	return error('No expression at index ${frame} in ${@METHOD}')
 }
 
+@[inline]
+pub fn (eb ExprBatch) last() ?Expr {
+	last_index := eb.exprs.len - 1
+	return eb.safe_get(last_index) or { return none }
+}
+
 pub fn (eb ExprBatch) iter() Iterator {
 	return Iterator{
 		exprs: eb

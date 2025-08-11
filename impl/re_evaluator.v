@@ -41,6 +41,23 @@ pub fn (mut e Evaluator) recalc_id() !string {
 	return e.input[e.start..e.start + s.len]
 }
 
+pub fn (mut e Evaluator) recalc_comment() !string {
+	mut scanner := e.scanner()
+	scanner.advance(e.start)
+
+	mut s := []u8{len: 0, cap: 0x2000, init: 0}
+
+	if !scanner.string('(*') {
+		return scanner.syntax_error('expected comment but got something else')
+	}
+
+	for !scanner.string('*)') {
+		s << scanner.any() or { break }
+	}
+
+	return s.bytestr()
+}
+
 pub fn (mut e Evaluator) recalc_op(tag TokenType) !(string, Operator) {
 	len := tag.operator_length()
 
@@ -67,7 +84,7 @@ pub fn (mut e Evaluator) recalc_num() !string {
 	mut scanner := e.scanner()
 	scanner.advance(e.start)
 
-	mut s := []u8{len: 0, cap: 64, init: 0}
+	mut s := []u8{len: 0, cap: 0x2000, init: 0}
 
 	if scanner.one_of('0123456789') {
 		s << scanner.last()!
@@ -105,7 +122,7 @@ pub fn (mut e Evaluator) recalc_num() !string {
 		return scanner.syntax_error('invalid number ${scanner.last()!}')
 	}
 
-	return e.input[e.start..e.start + s.len]
+	return s.bytestr()
 }
 
 pub fn (mut e Evaluator) recalc_str() !string {

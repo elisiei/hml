@@ -1,7 +1,7 @@
 module impl
 
 import math
-import data as _ { WildCardExpr, BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
+import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr, WildCardExpr }
 
 pub fn (mut i Interpreter) primitive() !Value {
 	token := i.next() or { return error('end of input in ${@METHOD}') }
@@ -199,6 +199,11 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 						return Bool{!val.value}
 					}
 				}
+				.echo {
+					val := i.interpret_one(i.exprs.get(expr.conseq))!
+					println(val.as_string())
+					return Nil{}
+				}
 				else {
 					return error('unsupported operation')
 				}
@@ -216,15 +221,16 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			return i.interpret_one(i.exprs.get(expr.expr))!
 		}
 		LetExpr, LetRecExpr, LetLambdaExpr, LetRecLambdaExpr {
+			if expr.in != -1 {
+				i.env.scopes.push()
+				v := i.interpret_one(i.exprs.get(expr.in))!
+				// i.env.scopes.pop()
+				return v
+			}
+
 			before := i.env.scopes.scope
 			i.env.scopes.set(expr.scope)
 			defer { i.env.scopes.set(before) }
-
-			if expr.in != -1 {
-				i.env.scopes.push()
-				defer { i.env.scopes.pop() }
-				return i.interpret_one(i.exprs.get(expr.in))!
-			}
 
 			_, raw := i.env.get(expr.name)!
 			match raw.extract_value() {
@@ -314,7 +320,9 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 						}
 						continue
 					}
-					else { panic('unreachable in ${@METHOD}, got ${typeof(e).name}, perhaps non exhaustive pattern?') }
+					else {
+						panic('unreachable in ${@METHOD}, got ${typeof(e).name}, perhaps non exhaustive pattern?')
+					}
 				}
 			}
 		}
