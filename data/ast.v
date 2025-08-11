@@ -112,7 +112,10 @@ pub struct MatchExpr {
 pub:
 	target ExprIndex
 	cases  []ExprIndex
+	blocks []ExprIndex
 }
+
+pub struct WildCardExpr {}
 
 // a -> b
 pub struct ArrowExpr {
@@ -138,6 +141,7 @@ pub union ExprData {
 	letreclambda LetRecLambdaExpr
 	type 			   TypeExpr
 	match_ 			 MatchExpr
+	wildcard     WildCardExpr
 	arrow        ArrowExpr
 }
 
@@ -156,6 +160,7 @@ pub type Expr = ValueExpr
 	| LetRecLambdaExpr
 	| TypeExpr
 	| MatchExpr
+	| WildCardExpr
 	| ArrowExpr
 
 pub enum ExprType {
@@ -174,6 +179,7 @@ pub enum ExprType {
 	letreclambda
 	type
 	match_
+	wildcard
 	arrow
 }
 
@@ -276,6 +282,12 @@ pub fn (mut eb ExprBatch) add(expr Expr) int {
 				match_: expr
 			}
 		}
+		WildCardExpr {
+			eb.types << .wildcard
+			eb.exprs << ExprData{
+				wildcard: expr
+			}
+		}
 		ArrowExpr {
 			eb.types << .arrow
 			eb.exprs << ExprData{
@@ -315,6 +327,7 @@ pub fn (eb ExprBatch) get(frame ExprIndex) Expr {
 		.letreclambda { Expr(eb.exprs[frame].letreclambda) }
 		.type { Expr(eb.exprs[frame].type) }
 		.match_ { Expr(eb.exprs[frame].match_) }
+		.wildcard { Expr(eb.exprs[frame].wildcard) }
 		.arrow { Expr(eb.exprs[frame].arrow) }
 	}
 }
@@ -398,6 +411,9 @@ pub fn (expr Expr) as_string(env Environment, exprs ExprBatch) string {
 			cases_str << exprs.get(case).as_string(env, exprs)
 			}
 			'MatchExpr(target=${exprs.get(expr.target).as_string(env, exprs)}, cases=[${cases_str.join(', ')}])'
+		}
+		WildCardExpr {
+			'wildcard'
 		}
 		ArrowExpr {
 			'ArrowExpr(lhs=${exprs.get(expr.lhs).as_string(env, exprs)}, rhs=${exprs.get(expr.rhs).as_string(env, exprs)})'

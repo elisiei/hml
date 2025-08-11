@@ -67,6 +67,8 @@ pub enum TokenType {
 	else
 	end
 	begin
+	match
+	with
 	// operators
 	dot
 	dotdot

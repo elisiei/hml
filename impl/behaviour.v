@@ -1,7 +1,7 @@
 module impl
 
 import math
-import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
+import data as _ { WildCardExpr, BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, Nil, Number, ParenthesesExpr, String, Thunk, UnaryExpr, Value, ValueExpr }
 
 pub fn (mut i Interpreter) primitive() !Value {
 	token := i.next() or { return error('end of input in ${@METHOD}') }
@@ -292,6 +292,30 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 				i.interpret_one(i.exprs.get(expr.then))
 			} else {
 				i.interpret_one(i.exprs.get(expr.else))
+			}
+		}
+		MatchExpr {
+			target := i.interpret_one(i.exprs.get(expr.target))!
+
+			for index, cidx in expr.cases {
+				e := i.exprs.get(cidx)
+
+				match e {
+					ValueExpr {
+						if target == i.interpret_one(e)! {
+							return i.interpret_one(i.exprs.get(expr.blocks[index]))
+						}
+						continue
+					}
+					WildCardExpr {
+						last_case := index == expr.cases.len - 1
+						if last_case {
+							return i.interpret_one(i.exprs.get(expr.blocks[index]))
+						}
+						continue
+					}
+					else { panic('unreachable in ${@METHOD}, got ${typeof(e).name}, perhaps non exhaustive pattern?') }
+				}
 			}
 		}
 		else {

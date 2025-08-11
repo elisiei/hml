@@ -33,7 +33,7 @@ pub fn (mut e Evaluator) recalc_id() !string {
 	}
 
 	for scanner.range(`a`, `z`) || scanner.range(`A`, `Z`) || scanner.range(`0`, `9`)
-		|| scanner.one_of('_!@&$') {
+		|| scanner.one_of("_!@&$'") {
 		lst := scanner.last() or { break }
 		s << lst
 	}

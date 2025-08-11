@@ -1,7 +1,5 @@
 module parser
 
-import constants
-
 // a tokenizer is just a glorified scanner
 pub struct Tokenizer {
 	Scanner
@@ -57,7 +55,7 @@ pub fn (mut t Tokenizer) parse_all() !Token {
 			t.commit_frame()
 			return t.parse_num()
 		}
-		c in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_!@&$'.bytes() {
+		c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_!@&$'".bytes() {
 			t.rollback()
 			t.commit_frame()
 			return t.parse_id()
@@ -161,7 +159,7 @@ fn (mut t Tokenizer) parse_id() !Token {
 		return t.syntax_error('identifier may only start with a letter or a _')
 	}
 
-	for t.range(`a`, `z`) || t.range(`A`, `Z`) || t.range(`0`, `9`) || t.one_of('_!@&$') {
+	for t.range(`a`, `z`) || t.range(`A`, `Z`) || t.range(`0`, `9`) || t.one_of("_!@&$'") {
 		s << t.last() or { break }
 	}
 
@@ -214,10 +212,13 @@ fn (mut t Tokenizer) parse_id() !Token {
 		'else' {
 			Token{t.tip + start_index, .else}
 		}
+		'match' {
+			Token{t.tip + start_index, .match}
+		}
+		'with' {
+			Token{t.tip + start_index, .with}
+		}
 		else {
-			if _some := constants.keywords[s.bytestr()] {
-				return Token{t.tip + start_index, .keyword}
-			}
 			return Token{t.tip + start_index, .identifier}
 		}
 	}

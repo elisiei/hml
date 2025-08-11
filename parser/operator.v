@@ -37,9 +37,11 @@ pub const operators = {
 	',':   Operator{Token{0, .comma}}
 	// Member access
 	'.':   Operator{Token{0, .dot}}
-	'->':  Operator{Token{0, .arrow}}
 	// Assignment
 	'=':   Operator{Token{0, .equal}}
 	// pipe operator
 	'|>':  Operator{Token{0, .pipegt}}
+	// types
+	'->':  Operator{Token{0, .arrow}}
+	'|':   Operator{Token{0, .pipe}}
 }

@@ -1,6 +1,6 @@
 module impl
 
-import data as _ { BinaryExpr, Environment, Expr, ExprBatch, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, ParenthesesExpr, Thunk, UnaryExpr, ValueExpr }
+import data as _ { BinaryExpr, Environment, Expr, ExprBatch, ExprIndex, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, ParenthesesExpr, Thunk, UnaryExpr, ValueExpr, WildCardExpr, WildCardExpr }
 import parser as _ { Token, TokenType }
 
 pub struct Interpreter {
@@ -178,6 +178,52 @@ pub fn (mut i Interpreter) expr_ifthenelse() !Expr {
 		else_branch := i.exprs.add(i.expr_let()!)
 
 		return IfExpr{cond, then_branch, else_branch}
+	}
+
+	return i.expr_match()
+}
+
+pub fn (mut i Interpreter) expr_match() !Expr {
+	for i.expect(.match) {
+		target := i.exprs.add(i.expr_let()!)
+
+		if !i.expect(.with) {
+			return error("expected 'with' after 'match ...'")
+		}
+
+		mut cases, mut blocks := []ExprIndex{}, []ExprIndex{}
+
+		for {
+			case := i.expr_let() or { break }
+
+			match case {
+				ValueExpr {
+					cases << i.exprs.add(case)
+				}
+				WildCardExpr {
+					cases << i.exprs.add(case)
+				}
+				else {
+					return error('match may only contain known values, wildcards or patterns')
+				}
+			}
+
+			if !i.expect(.arrow) {
+				return error('missing arrow in case statement #${cases.len}')
+			}
+
+			blocks << i.exprs.add(i.expr_let()!)
+
+			if !i.expect(.pipe) {
+				break
+			}
+		}
+
+		if cases.len < 1 {
+			return error('match may contain one or more cases')
+		}
+
+		return MatchExpr{target, cases, blocks}
 	}
 
 	return i.expr_lambda()
@@ -464,6 +510,9 @@ pub fn (mut i Interpreter) expr_atom() !Expr {
 	}
 
 	if name := i.expect_identifier() {
+		if name == '_' {
+			return WildCardExpr{}
+		}
 		return IdentifierExpr{name, i.env.scopes.scope}
 	}
 
