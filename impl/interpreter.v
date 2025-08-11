@@ -214,6 +214,8 @@ pub fn (mut i Interpreter) expr_match() !Expr {
 
 		mut cases, mut blocks := []ExprIndex{}, []ExprIndex{}
 
+		i.expect(.pipe) // totally optional btw
+
 		for {
 			case := i.expr_let() or { break }
 

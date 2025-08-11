@@ -1,11 +1,17 @@
-(* program #1, factorial of 5 *)
-let rec fac x =
-  if x <= 1 then 1
-  else x * fac (x - 1) in
-echo (fac 5 == 120) (* should be 120 *)
+let fac n =
+  let rec fac' n acc =
+    match n with
+    | 0 -> acc
+    | 1 -> acc
+    | _ -> fac' (n - 1) (n * acc)
+  in fac' n 1
+in
 
-(* program #2, fibonacci of 10 *)
-let rec fib x =
-  if x <= 1 then x
-  else fib (x - 1) + fib (x - 2) in
-echo (fib 10 == 55) (* should be 55 *)
+let fib n =
+  let rec fib' n prev curr =
+    match n with
+    | 0 -> prev
+    | 1 -> curr
+    | _ -> fib' (n - 1) curr (prev + curr)
+  in (fib' n 0 1)
+in echo (fac 5)
