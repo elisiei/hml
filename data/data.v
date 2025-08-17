@@ -43,7 +43,7 @@ pub:
 pub struct Function {
 pub:
 	param string
-	body  Expr
+	body  ExprIndex
 	scope ScopeIndex
 }
 

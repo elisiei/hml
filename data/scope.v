@@ -34,7 +34,7 @@ pub fn (mut scps ScopeBatch) set(scope ScopeIndex) ScopeIndex {
 
 pub fn (mut scps ScopeBatch) push() {
 	scps.scopes << Scope{
-		parent: scps.scopes.len
+		parent: scps.scopes.len - 1
 	}
 	scps.scope = scps.scopes.len - 1
 }

@@ -265,13 +265,13 @@ pub fn (mut i Interpreter) expr_match() !Expr {
 // transforms fun x y z -> ... into fun x -> fun y -> fun z -> ...
 fn (mut i Interpreter) splat(params []string, body Expr) Function {
 	if params.len == 1 {
-		return Function{params[0], body, i.env.scopes.scope}
+		return Function{params[0], i.exprs.add(body), i.env.scopes.scope}
 	}
 
 	fun := i.splat(params[1..], body) as Function
 	return Function{
 		param: params[0]
-		body:  ValueExpr{i.env.values.add(fun)}
+		body:  i.exprs.add(ValueExpr{i.env.values.add(fun)})
 		scope: i.env.scopes.scope
 	}
 }
