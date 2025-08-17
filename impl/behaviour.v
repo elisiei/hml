@@ -3,6 +3,7 @@ module impl
 import math
 import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, Nil, Number, ParenthesesExpr, String, Thunk, TypeExpr, UnaryExpr, Value, ValueExpr, WildCardExpr }
 
+@[manualfree]
 pub fn (mut i Interpreter) primitive() !Value {
 	token := i.next() or { return error('end of input in ${@METHOD}') }
 	mut e := Evaluator{i.input, token.start}
@@ -14,11 +15,13 @@ pub fn (mut i Interpreter) primitive() !Value {
 		.true {
 			vbool := i.input[token.start..token.start + 4]
 			assert vbool == 'true'
+			unsafe { free(vbool) }
 			return Bool{true}
 		}
 		.false {
 			vbool := i.input[token.start..token.start + 5]
 			assert vbool == 'false'
+			unsafe { free(vbool) }
 			return Bool{false}
 		}
 		.number, .decimal {
@@ -37,12 +40,6 @@ pub fn (mut i Interpreter) primitive() !Value {
 
 @[unsafe]
 pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
-	$if debug {
-		for index, e in i.exprs.iter() {
-			eprintln('expr(${index}): ${e}')
-		}
-	}
-
 	match expr {
 		BinaryExpr {
 			match expr.infix_op {
@@ -224,7 +221,6 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			if expr.in_ != -1 {
 				i.env.scopes.push()
 				v := i.interpret_one(i.exprs.get(expr.in_))!
-				// i.env.scopes.pop()
 				return v
 			}
 
@@ -233,8 +229,9 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			defer { i.env.scopes.set(before) }
 
 			_, raw := i.env.get(expr.name)!
-			match raw.extract_value() {
-				Thunk, Function {
+			thunk := raw.extract_value()
+			match thunk {
+				Function, Thunk {
 					val := i.thunk_force(mut raw)!
 
 					if expr is LetRecExpr || expr is LetRecLambdaExpr {
@@ -272,21 +269,22 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 			mut fun := i.interpret_one(i.exprs.get(expr.fun))!
 			mut app := i.interpret_one(i.exprs.get(expr.value))!
 
-			before := i.env.scopes.scope
-			defer { i.env.scopes.set(before) }
-
 			mut times := 0
+
+			// after each function call, free the scopes
+			defer {
+				for _ in 0 .. times {
+					i.env.scopes.pop()
+				}
+			}
+
 			for mut fun is Function {
 				i.env.scopes.push()
+				times++
 				i.env.define_eagerly(fun.param, app)
 
 				fun = i.interpret_one(fun.body)!
 				app = i.interpret_one(i.expr() or { break })!
-				times++
-			}
-
-			for _ in 0 .. times {
-				i.env.scopes.pop()
 			}
 
 			return fun

@@ -58,12 +58,15 @@ pub fn (mut env Environment) get(name string) !(int, Var) {
 		if index := scope.vars[name] {
 			return index, env.vars[index] or { continue }
 		}
+
 		if index := scope.thunks[name] {
 			return index, env.vars[index] or { continue }
 		}
+
 		if scope.parent == -1 {
 			break
 		}
+
 		env.scopes.set(scope.parent)
 	}
 

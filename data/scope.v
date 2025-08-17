@@ -7,9 +7,9 @@ pub struct Scope {
 pub:
 	parent ScopeIndex = -1
 pub mut:
-	types  map[string]int
-	vars   map[string]int
-	thunks map[string]int
+	types  map[string]int = {}
+	vars   map[string]int = {}
+	thunks map[string]int = {}
 }
 
 pub struct ScopeBatch {
@@ -33,7 +33,9 @@ pub fn (mut scps ScopeBatch) set(scope ScopeIndex) ScopeIndex {
 }
 
 pub fn (mut scps ScopeBatch) push() {
-	scps.scopes << Scope{scps.scopes.len - 1, {}, {}, {}}
+	scps.scopes << Scope{
+		parent: scps.scopes.len
+	}
 	scps.scope = scps.scopes.len - 1
 }
 
