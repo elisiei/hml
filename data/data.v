@@ -4,35 +4,29 @@ import parser as _
 
 pub type ValueIndex = int
 
-@[packed]
 pub struct Nil {}
 
-@[packed]
 pub struct Bool {
 pub:
 	value bool
 }
 
-@[packed]
 pub struct Number {
 pub:
 	value string // this makes sense for arbitrary length
 }
 
-@[packed]
 pub struct String {
 pub:
 	value string // string interning
 }
 
-@[packed]
 pub struct Pair {
 pub mut:
 	fst Value
 	snd Value
 }
 
-@[packed]
 pub struct Function {
 pub:
 	param string
@@ -40,7 +34,6 @@ pub:
 	scope ScopeIndex
 }
 
-@[packed]
 pub struct Thunk {
 pub:
 	expr  ExprIndex
@@ -297,7 +290,7 @@ pub fn (mut vb ValueBatch) add(v Value) ValueIndex {
 			}
 		}
 		String {
-			vb.types << .bool
+			vb.types << .string
 			vb.values << ValueData{
 				string: v
 			}

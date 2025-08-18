@@ -150,11 +150,11 @@ fn (mut i Interpreter) interpret_binary(expr BinaryExpr) !Value {
 		}
 		.equalequal {
 			if left is Bool && right is Bool {
-				Bool{left.value == right.value}
+				Bool{left == right}
 			} else if left is Number && right is Number {
-				Bool{left.value.int() == right.value.int()}
+				Bool{left == right}
 			} else if left is String && right is String {
-				Bool{left.value == right.value}
+				Bool{left == right}
 			} else if left is Nil && right is Nil {
 				Bool{true}
 			} else if left is Pair && right is Pair {
