@@ -1,7 +1,7 @@
 module impl
 
 import math
-import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, Nil, Number, ParenthesesExpr, String, Thunk, TypeExpr, UnaryExpr, Value, ValueExpr, WildCardExpr }
+import data as _ { BinaryExpr, Bool, Expr, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, Nil, Number, Pair, PairExpr, ParenthesesExpr, String, Thunk, TypeExpr, UnaryExpr, Value, ValueExpr, WildCardExpr }
 
 @[manualfree]
 pub fn (mut i Interpreter) primitive() !Value {
@@ -90,6 +90,9 @@ pub fn (mut i Interpreter) interpret_one(expr Expr) !Value {
 		MatchExpr {
 			return i.interpret_match(expr)
 		}
+		PairExpr {
+			return i.interpret_pair(expr)
+		}
 		else {
 			return error('unsupported expression')
 		}
@@ -154,6 +157,8 @@ fn (mut i Interpreter) interpret_binary(expr BinaryExpr) !Value {
 				Bool{left.value == right.value}
 			} else if left is Nil && right is Nil {
 				Bool{true}
+			} else if left is Pair && right is Pair {
+				Bool{left == right}
 			} else {
 				error('unsupported operation')
 			}
@@ -162,11 +167,13 @@ fn (mut i Interpreter) interpret_binary(expr BinaryExpr) !Value {
 			if left is Bool && right is Bool {
 				Bool{left.value != right.value}
 			} else if left is Number && right is Number {
-				Bool{left.value.int() != right.value.int()}
+				Bool{left != right}
 			} else if left is String && right is String {
-				Bool{left.value != right.value}
+				Bool{left != right}
 			} else if left is Nil && right is Nil {
 				Bool{false}
+			} else if left is Pair && right is Pair {
+				Bool{left != right}
 			} else {
 				error('unsupported operation')
 			}
@@ -345,7 +352,7 @@ fn (mut i Interpreter) interpret_match(expr MatchExpr) !Value {
 		e := i.exprs.get(cidx)
 
 		match e {
-			ValueExpr {
+			ValueExpr, PairExpr {
 				if target == i.interpret_one(e)! {
 					return i.interpret_one(i.exprs.get(expr.blocks[index]))
 				}
@@ -365,4 +372,11 @@ fn (mut i Interpreter) interpret_match(expr MatchExpr) !Value {
 	}
 
 	return error('no matching case found')
+}
+
+@[unsafe]
+fn (mut i Interpreter) interpret_pair(expr PairExpr) !Value {
+	fst, snd := i.interpret_one(i.exprs.get(expr.fst))!, i.interpret_one(i.exprs.get(expr.snd))!
+
+	return Pair{fst, snd}
 }

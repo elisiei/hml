@@ -26,17 +26,10 @@ pub:
 }
 
 @[packed]
-pub struct Table {
+pub struct Pair {
 pub mut:
-	index   map[string]int
-	entries []TableEntry
-}
-
-@[packed]
-pub struct TableEntry {
-pub:
-	lhs string
-	rhs Value
+	fst Value
+	snd Value
 }
 
 @[packed]
@@ -54,7 +47,27 @@ pub:
 	scope ScopeIndex
 }
 
-pub type Value = Nil | Bool | Number | String | Table | Function | Thunk
+pub type Value = Nil | Bool | Number | String | Pair | Function | Thunk
+
+pub fn (l Nil) == (r Nil) bool {
+	return true
+}
+
+pub fn (l Bool) == (r Bool) bool {
+	return l.value == r.value
+}
+
+pub fn (l Number) == (r Number) bool {
+	return l.value == r.value
+}
+
+pub fn (l String) == (r String) bool {
+	return l.value == r.value
+}
+
+pub fn (l Pair) == (r Pair) bool {
+	return l.fst == r.fst && l.snd == r.snd
+}
 
 pub fn (v Value) as_number() int {
 	match v {
@@ -137,19 +150,21 @@ pub fn (v Value) as_string() string {
 		Function {
 			return 'function'
 		}
-		Table {
+		Pair {
 			mut str := []u8{}
-			str << `{`
-			for entry in v.entries {
-				for c in entry.lhs {
-					str << c
-				}
-				str << `:`
-				for c in entry.rhs.as_string() {
-					str << c
-				}
+			str << `(`
+
+			for c in v.fst.as_string() {
+				str << c
 			}
-			str << `}`
+
+			str << `,`
+
+			for c in v.snd.as_string() {
+				str << c
+			}
+
+			str << `)`
 			return str.bytestr()
 		}
 	}
@@ -176,8 +191,8 @@ pub fn (v Value) typeof() ValueType {
 		Function {
 			return .function
 		}
-		Table {
-			return .table
+		Pair {
+			return .pair
 		}
 	}
 }
@@ -214,9 +229,9 @@ pub fn (v Value) into_data() ValueData {
 				function: v
 			}
 		}
-		Table {
+		Pair {
 			return ValueData{
-				table: v
+				pair: v
 			}
 		}
 	}
@@ -229,7 +244,7 @@ pub enum ValueType as u8 {
 	bool
 	nil
 	function
-	table
+	pair
 }
 
 pub union ValueData {
@@ -240,7 +255,7 @@ pub:
 	bool     Bool
 	nil      Nil
 	function Function
-	table    Table
+	pair     Pair
 }
 
 pub struct ValueBatch {
@@ -293,10 +308,10 @@ pub fn (mut vb ValueBatch) add(v Value) ValueIndex {
 				function: v
 			}
 		}
-		Table {
-			vb.types << .table
+		Pair {
+			vb.types << .pair
 			vb.values << ValueData{
-				table: v
+				pair: v
 			}
 		}
 	}
@@ -313,7 +328,7 @@ pub fn (vb ValueBatch) get(index ValueIndex) Value {
 		.bool { Value(vb.values[index].bool) }
 		.string { Value(vb.values[index].string) }
 		.function { Value(vb.values[index].function) }
-		.table { Value(vb.values[index].table) }
+		.pair { Value(vb.values[index].pair) }
 	}
 }
 
@@ -341,6 +356,6 @@ pub fn (d ValueData) into_value(t ValueType) Value {
 		.bool { d.bool }
 		.string { d.string }
 		.function { d.function }
-		.table { d.table }
+		.pair { d.pair }
 	}
 }

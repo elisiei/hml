@@ -1,6 +1,6 @@
 module impl
 
-import data as _ { BinaryExpr, Environment, Expr, ExprBatch, ExprIndex, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, ParenthesesExpr, Thunk, TypeableExpr, UnaryExpr, ValueExpr, WildCardExpr, WildCardExpr }
+import data as _ { BinaryExpr, Environment, Expr, ExprBatch, ExprIndex, Function, FunctionCallExpr, IdentifierExpr, IfExpr, LetExpr, LetLambdaExpr, LetRecExpr, LetRecLambdaExpr, MatchExpr, PairExpr, ParenthesesExpr, Thunk, TypeableExpr, UnaryExpr, ValueExpr, WildCardExpr, WildCardExpr }
 import parser as _ { Token, TokenType }
 
 pub struct Interpreter {
@@ -230,7 +230,7 @@ pub fn (mut i Interpreter) expr_match() !Expr {
 			case := i.expr_let() or { break }
 
 			match case {
-				ValueExpr {
+				ValueExpr, PairExpr {
 					cases << i.exprs.add(case)
 				}
 				WildCardExpr {
@@ -531,15 +531,22 @@ pub fn (mut i Interpreter) expr_call() !Expr {
 
 pub fn (mut i Interpreter) expr_atom() !Expr {
 	if i.expect(.leftparen) {
-		expr := i.expr_let() or {
+		fst := i.expr_let() or {
 			if i.expect(.rightparen) {
 				return ParenthesesExpr{-1}
 			}
 			return error('expected expression after left parenthesis at ${i.stack[i.frame - 1].start}')
 		}
 
+		if i.expect(.comma) {
+			snd := i.expr_let()!
+			if i.expect(.rightparen) {
+				return PairExpr{i.exprs.add(fst), i.exprs.add(snd)}
+			}
+		}
+
 		if i.expect(.rightparen) {
-			return ParenthesesExpr{i.exprs.add(expr)}
+			return ParenthesesExpr{i.exprs.add(fst)}
 		}
 
 		return error('unclosed parenthesis at ${i.stack[i.frame - 1].start}')
